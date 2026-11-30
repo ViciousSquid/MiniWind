@@ -477,7 +477,11 @@ class PassesMixin:
         if not falls:
             return
         held[1].draw_falls(
-            falls, projection, view, self._camera_xyz(camera_pos),
+            # From the eye, as the water is drawn (draw_water_brushes): which
+            # of the curtain the water hides is worked out along the line of
+            # sight, and from the player's feet in an overhead view that hid
+            # all of it.
+            falls, projection, view, self._camera_xyz(self._view_eye(view, camera_pos)),
             env_uniforms=self.env_uniform_values(), time=config.get('time', 0.0),
             sky_state=getattr(self, 'sky_state', None) or self.DEFAULT_SKY_STATE,
             # How far the water's flow has run (the water pass, just drawn).
@@ -1909,8 +1913,13 @@ class PassesMixin:
         self._upload_lights_once('water', lights)
         uniform_matrix4(uniforms['projection'], glm.value_ptr(projection))
         uniform_matrix4(uniforms['view'], glm.value_ptr(view))
+        # The water is shaded as seen from the eye, not from *camera_pos*
+        # (in Play, the player -- far below an overhead eye): seen from the
+        # player's feet the surface turned to a plain mirror of the sky
+        # and its depth to the bed was measured from the wrong place.
+        eye_pos = self._view_eye(view, camera_pos)
         gl_state.glUniform3fv(
-            uniforms['viewPos'], 1, glm.value_ptr(camera_pos))
+            uniforms['viewPos'], 1, glm.value_ptr(eye_pos))
         gl_state.glUniform1f(uniforms['time'], config.get('time', 0.0))
         # The sky the water reflects (water.frag skyColor): a game sets
         # ``sky_state`` (night, cloud cover, gloom, dusk) and ``sky_drift``;
@@ -2025,7 +2034,7 @@ class PassesMixin:
         local_eye_loc = uniforms['localEye']
         margin_loc = uniforms['sideSkipMargin']
         gl_state.glUniform1i(skip_loc, 0)
-        eye = np.array((*self._camera_xyz(camera_pos), 1.0))
+        eye = np.array((*self._camera_xyz(eye_pos), 1.0))
 
         opacity_loc = uniforms['waterOpacity']
         reflectivity_loc = uniforms['waterReflectivity']
