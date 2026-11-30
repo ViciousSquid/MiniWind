@@ -87,3 +87,41 @@ def test_each_direction_flows_its_own_way(context):
         for b in 'NSEW':
             if a < b:
                 assert _changed(frames[a], frames[b])[:, :half].any(), (a, b)
+
+
+def test_the_water_is_shaded_from_the_eye_not_the_frames_centre(context):
+    """In Play the frame is centred on the player (qt_game_view hands the
+    renderer the player as ``camera_pos``), far below an overhead eye. The
+    water's look depends on where it is seen from, so it is the eye that
+    counts: seen from a player standing at the water's edge the surface had
+    turned to a plain mirror of the sky."""
+    import glm
+    import OpenGL.GL as gl
+    from engine import sky_clouds
+    from engine.view_distance import ViewDistance
+
+    if sky_clouds.ready() is None:
+        sky_clouds._baked = sky_clouds.bake()
+    renderer = glh.make_renderer()
+    renderer.view_distance = ViewDistance(8000.0)
+    brushes, things = _scene()
+    eye = glm.vec3(0.0, 1900.0, 1.0)
+    projection = glm.perspective(glm.radians(70.0), 1.0, 1.0,
+                                 renderer.view_distance.far_plane)
+    view = glm.lookAt(eye, glm.vec3(0.0, -130.0, 0.0), glm.vec3(0, 0, -1))
+    config = glh.render_config(all_brushes=brushes, all_things=things,
+                               all_lights=things, play_mode=True, time=3.0)
+
+    def frame(centre):
+        context.bind()
+        gl.glClearColor(0.55, 0.7, 0.85, 1.0)
+        with glh.no_gl_errors("water seen from the eye"):
+            renderer.render_scene(projection, view, centre, None, config,
+                                  brush_slots=config["all_brush_slots"])
+            gl.glFinish()
+        return context.read_pixels().astype(np.int16)
+
+    from_eye = frame(eye)
+    # A player standing in the left pool, a hair over its surface.
+    from_player = frame(glm.vec3(-700.0, 2.0, 0.0))
+    assert not _changed(from_eye, from_player).any()
