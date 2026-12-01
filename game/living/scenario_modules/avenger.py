@@ -259,9 +259,10 @@ class AvengerScenario(BaseScenario):
     def watch(self, ctx, scene, px, pz, t):
         journeys = scene.get("journeys") or {}
         if "avenger" in journeys and "attacker" not in journeys:
-            # The avenger is following a culprit elsewhere in the world, not
-            # protecting a staged victim. Keep it out of the generic rescue path.
-            return True
+            # Gone after a culprit off the roads: settled when they are dead.
+            # While the culprit lives, keep it out of the generic rescue path;
+            # once they are gone, fall through so the avenger thanks the player.
+            return self.culprit_actor(ctx, scene.get("culprit") or {}) is not None
         return False
 
     def thank_line(self, scene):
