@@ -9,6 +9,7 @@ from __future__ import annotations
 import math
 
 from .physics import HEAVY_MASS, world_gravity
+from .prop_entity import PROP_TYPES
 from .change_journal import touch
 from .spatial import CellIndex, cell_of_point
 
@@ -29,6 +30,49 @@ def _length(v):
 
 def _dot(a, b):
     return sum(x * y for x, y in zip(a, b))
+
+
+class CollectedIds(set):
+    """The ``id()`` of every collected Prop, with a ``version`` that moves
+    when the set does: the render publication leaves collected Props out of
+    the rows a view draws, and works that out again only when it has."""
+
+    __slots__ = ('version',)
+
+    def __init__(self, *args):
+        super().__init__(*args)
+        self.version = 0
+
+    def add(self, item):
+        if item not in self:
+            super().add(item)
+            self.version += 1
+
+    def discard(self, item):
+        if item in self:
+            super().discard(item)
+            self.version += 1
+
+    def remove(self, item):
+        super().remove(item)
+        self.version += 1
+
+    def clear(self):
+        if self:
+            super().clear()
+            self.version += 1
+
+    def update(self, *others):
+        before = len(self)
+        super().update(*others)
+        if len(self) != before:
+            self.version += 1
+
+    def difference_update(self, *others):
+        before = len(self)
+        super().difference_update(*others)
+        if len(self) != before:
+            self.version += 1
 
 
 class PropSession:
@@ -53,7 +97,7 @@ class PropSession:
         self.logic = logic
         self.props = []
         self.held = None
-        self.collected_ids = set()
+        self.collected_ids = CollectedIds()
         self.respawn_timers = {}
         #: Props already reported as giving an item that does not resolve.
         self._reported_items = set()
@@ -77,7 +121,7 @@ class PropSession:
 
     @staticmethod
     def is_prop(thing):
-        return getattr(thing, "properties", {}).get("type") == "prop"
+        return getattr(thing, "properties", {}).get("type") in PROP_TYPES
 
     @property
     def physics(self):
@@ -103,10 +147,10 @@ class PropSession:
 
         self.props = current
         self._by_id = {id(t): t for t in current}
-        self.collected_ids = {
+        self.collected_ids = CollectedIds(
             id(t) for t in current
             if t.properties.get("collect_collected", False)
-        }
+        )
         if self.held is not None and id(self.held) not in current_ids:
             self.held = None
 

@@ -599,8 +599,9 @@ class DecalsMixin:
         uniform_matrix4(u['invViewProjection'], glm.value_ptr(inverse))
         gl_state.glUniform4f(u['viewport'], float(viewport[0]), float(viewport[1]),
                        float(max(int(viewport[2]), 1)), float(max(int(viewport[3]), 1)))
-        gl_state.glUniform3f(u['viewPos'], float(camera_pos.x), float(camera_pos.y),
-                       float(camera_pos.z))
+        # A wet decal shines as seen from the eye, not the player.
+        eye = self._view_eye(view, camera_pos)
+        gl_state.glUniform3f(u['viewPos'], float(eye.x), float(eye.y), float(eye.z))
         gl_state.glUniform1i(u['sceneDepth'], self._water_depth_texture_unit)
         gl_state.glUniform1i(u['sceneColor'], self._glass_scene_texture_unit)
         inverse_projection = glm.inverse(projection)
@@ -644,13 +645,13 @@ class DecalsMixin:
         # passes after it (the transparent and trigger brushes, effects)
         # draw with the blend function, culling and texture unit they set
         # up before, decals or no decals.
-        blend = bool(gl.glIsEnabled(gl.GL_BLEND))
+        blend = gl_state.is_enabled(gl.GL_BLEND)
         blend_func = tuple(int(gl.glGetIntegerv(name)) for name in (
             gl.GL_BLEND_SRC_RGB, gl.GL_BLEND_DST_RGB,
             gl.GL_BLEND_SRC_ALPHA, gl.GL_BLEND_DST_ALPHA))
-        cull = bool(gl.glIsEnabled(gl.GL_CULL_FACE))
+        cull = gl_state.is_enabled(gl.GL_CULL_FACE)
         cull_mode = int(gl.glGetIntegerv(gl.GL_CULL_FACE_MODE))
-        depth_test = bool(gl.glIsEnabled(gl.GL_DEPTH_TEST))
+        depth_test = gl_state.is_enabled(gl.GL_DEPTH_TEST)
         depth_write = bool(gl.glGetBooleanv(gl.GL_DEPTH_WRITEMASK))
         gl_state.glEnable(gl.GL_BLEND)
         gl_state.glBlendFunc(gl.GL_DST_COLOR, gl.GL_ONE_MINUS_SRC_ALPHA)

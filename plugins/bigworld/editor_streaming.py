@@ -42,14 +42,12 @@ def record_id(record, kind):
 
 
 class EditorCellStream:
-    def __init__(self, level, position, *, adopt=False):
-        """Index *level*'s records around *position*.
-
-        The stream keeps its own copy of every record unless *adopt* says the
-        caller hands the records over (a map parsed just for this load):
-        copying the shipped world's 18k records cost a large part of every
-        level change.
-        """
+    def __init__(self, level, position, owned=False):
+        """*owned*: *level*'s records are the caller's to give away (it has
+        just parsed them and keeps no other use for them), so they become
+        the stream's records as they are instead of being copied one by one
+        -- undo, redo and leaving Play each parsed the whole world and then
+        deep-copied all of it again."""
         self.position = list(position)
         self.records = {'brushes': {}, 'things': {}}
         self.resident = {'brushes': set(), 'things': set()}
@@ -59,7 +57,7 @@ class EditorCellStream:
         seen = set()
         for kind in self.records:
             for original in level.get(kind, []):
-                record = original if adopt else copy_record(original)
+                record = original if owned else copy_record(original)
                 props = record if kind == 'brushes' else record.setdefault('properties', {})
                 if kind == 'things':
                     props.setdefault('type', record.get('type', ''))
@@ -81,7 +79,7 @@ class EditorCellStream:
         self.reindex()
 
     @classmethod
-    def for_level(cls, level, position=None, *, adopt=False):
+    def for_level(cls, level, position=None, owned=False):
         settings = next((r for r in level.get('things', [])
                          if str(r.get('type', r.get('properties', {}).get('type', '')))
                          .replace('_', '').lower() == 'bigworldsettings'), None)
@@ -94,7 +92,7 @@ class EditorCellStream:
             from engine.player_starts import resolve_start_record
             start = resolve_start_record(level)
             position = start.get('pos', [0, 150, 400]) if start else [0, 150, 400]
-        return cls(level, position, adopt=adopt)
+        return cls(level, position, owned=owned)
 
     #: Above this share of the brushes re-filed one by one, the whole index is
     #: rebuilt instead (:meth:`refile_brushes`).

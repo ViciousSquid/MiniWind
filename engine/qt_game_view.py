@@ -228,6 +228,8 @@ class QtGameView(QOpenGLWidget):
         # Face Mode (texturing) also lets a face be dragged: a press arms this,
         # a drag moves the face's plane, a release without movement textures it.
         self._face_mode_press = None
+        #: The face a Face Mode drag was started from, until it is released.
+        self._face_mode_drag_face = None
 
         self.mouselook_active = False
         #: Z latches editor mouse look; the held right button also drives it.
@@ -379,6 +381,10 @@ class QtGameView(QOpenGLWidget):
         #: cursor while one is armed.
         self._actor_pick = None
         self.actor_pick_hover = None
+        #: What the console's ``pick`` has selected, shown at the top of the
+        #: view while the world waits frozen for the console to close: a
+        #: ``(name, uuid, commands)`` triple, or None.
+        self.console_pick_label = None
         # The camera's draw distance and the fog that hides its far plane, in
         # one object shared with the renderer and the logic thread so the
         # editor spinbox and the r_* console commands take effect on the next
@@ -2108,8 +2114,15 @@ class QtGameView(QOpenGLWidget):
         if self.renderer:
             self.renderer.set_sprite_textures(self.sprite_textures)
 
-    def toggle_play_mode(self, player_start=None, physics_enabled=True):
-        """Enter Play with the player at *player_start* (a PlayerStart), or leave it."""
+    def toggle_play_mode(self, player_start=None, physics_enabled=True, physics_mode=None):
+        """Enter Play with the player at *player_start* (a PlayerStart), or leave it.
+
+        *physics_mode* is the Physics setting ('off', 'basic', 'advanced');
+        without one, *physics_enabled* says on (the default engine) or off."""
+        if physics_mode is not None:
+            from engine.physics import normalise_physics_mode
+            physics_mode = normalise_physics_mode(physics_mode)
+            physics_enabled = physics_mode != 'off'
         if not self.play_mode:
             self.stop_editor_mouselook()
             self.decal_tool.set_active(False)
@@ -2166,8 +2179,11 @@ class QtGameView(QOpenGLWidget):
             if self.logic_thread:
                 self.logic_thread.player_runtime.player = self.player
                 self.logic_thread.render_runtime.set_hud_fade_enabled(self._hud_fade_enabled)
-                # Enable physics, off: no physics engine for this session.
-                self.logic_thread.session_runtime.physics_enabled = bool(physics_enabled)
+                # Physics Off: no physics engine for this session.
+                session = self.logic_thread.session_runtime
+                session.physics_enabled = bool(physics_enabled)
+                if physics_mode is not None:
+                    session.physics_mode = physics_mode
                 self.logic_thread.session_runtime.apply_play_mode(
                     True, spawn_start=player_start)
 
@@ -2195,6 +2211,7 @@ class QtGameView(QOpenGLWidget):
             self.floating_windows.clear()
             self._actor_pick = None
             self.actor_pick_hover = None
+            self.console_pick_label = None
             if self.console_overlay_active:
                 self._console_input.hide()
                 self.console_overlay_active = False
@@ -2618,6 +2635,11 @@ class QtGameView(QOpenGLWidget):
                     return
 
         if self.face_mode_active and event.button() == Qt.LeftButton:
+            # A press whose release never came (a popup took it, the window
+            # lost the mouse) must not be finished by this one's release, on
+            # the face that one was over.
+            self._face_mode_press = None
+            self._face_mode_drag_face = None
             # Picked here, at the press: the hover is only as fresh as the
             # last mouse move, and the camera may have moved since.
             if self.face_under_cursor(event.pos()):
@@ -2940,10 +2962,16 @@ class QtGameView(QOpenGLWidget):
         if self._face_mode_press is not None:
             if not (event.buttons() & Qt.LeftButton):
                 self._face_mode_press = None
-            elif (event.pos() - self._face_mode_press['pos']).manhattanLength() > 4:
+            elif (not self._face_mode_press.get('click_only')
+                  and (event.pos() - self._face_mode_press['pos']).manhattanLength() > 4):
                 if self.components._begin_face_mode_drag(event.pos()):
                     return
-                self._face_mode_press = None
+                # The face cannot be dragged: the press is the click it
+                # would have been (it used to be dropped, and the release
+                # then did nothing -- the face was not textured and the
+                # Surface Inspector stayed on the face before).
+                if self._face_mode_press is not None:
+                    self._face_mode_press['click_only'] = True
         if (self._stamp_drag is not None and self.terrain_sculpt_active
                 and not self.play_mode and event.buttons() & Qt.LeftButton):
             self._terrain_brush_mouse_pos = event.pos()
@@ -3031,6 +3059,10 @@ class QtGameView(QOpenGLWidget):
                 pos.x(), pos.y())
         return self.hovered_face_info
 
+    #: A Face Mode press released within this many pixels of where it went
+    #: down, with the face unmoved, is a click (a drag starts at 4).
+    FACE_CLICK_SLOP = 12
+
     def mouseReleaseEvent(self, event):
         author = self._cutscene_author()
         if author is not None and event.button() == Qt.LeftButton and author.scrubber_release():
@@ -3061,12 +3093,36 @@ class QtGameView(QOpenGLWidget):
         controller = self.components._components()
         if (event.button() == Qt.LeftButton and controller is not None and
                 controller.drag is not None):
-            self.components._end_component_drag()
+            dragged = self._face_mode_drag_face
+            self._face_mode_drag_face = None
+            origin = self.component_drag_origin
+            moved = self.components._end_component_drag()
+            if dragged is not None and self.face_mode_active:
+                brush, face = dragged
+                near = (origin is not None and (event.pos() - origin).manhattanLength()
+                        <= self.FACE_CLICK_SLOP)
+                if not moved and near:
+                    # The face did not move and the cursor hardly did: a
+                    # click with an unsteady hand, not a drag. It textures
+                    # the face, as a click does -- it used to do nothing and
+                    # leave the Surface Inspector on the face before, where
+                    # the next edit then landed.
+                    self.editor.apply_texture_to_specific_face(brush, face)
+                    self.editor.show_surface_inspector(brush, face)
+                else:
+                    # A drag: the Inspector, if it is open, follows to the
+                    # face that was dragged.
+                    inspector = getattr(self.editor, 'surface_inspector', None)
+                    if inspector is not None and inspector.isVisible():
+                        inspector.set_target(brush, face, raise_window=False,
+                                             reveal=False)
             return
         if event.button() == Qt.LeftButton and self._face_mode_press is not None:
             # Released without dragging: this was a texture click after all.
             brush, face = self._face_mode_press['face']
             self._face_mode_press = None
+            if not self.face_mode_active:
+                return          # Face Mode was left while the button was down
             self.editor.apply_texture_to_specific_face(brush, face)
             self.editor.show_surface_inspector(brush, face)
             return
@@ -3200,6 +3256,14 @@ class QtGameView(QOpenGLWidget):
         self.console_overlay_active = False
         self._console_input.hide()
         self._console_input.clearFocus()
+        # The console's pick applies what was typed now, as the world resumes.
+        handler = getattr(self.editor, 'console_handler', None)
+        closed = getattr(handler, 'play_console_closed', None)
+        if closed is not None:
+            try:
+                closed()
+            except Exception as exc:
+                debug_log("Error", f"pick: applying the console's commands failed: {exc}")
         if self._native_surface is not None:
             self._native_surface.requestActivate()
         else:
@@ -3291,6 +3355,13 @@ class QtGameView(QOpenGLWidget):
         if (event.key() == Qt.Key_Escape and self.play_mode
                 and self._actor_pick is not None):
             self.picking.cancel_actor_pick()
+            return
+        # So does the console's pick once it has selected something: Escape
+        # resumes the world (applying anything typed), not the pause menu.
+        handler = getattr(self.editor, 'console_handler', None)
+        if (event.key() == Qt.Key_Escape and self.play_mode
+                and getattr(handler, 'pick_selected', None) is not None):
+            handler.end_pick()
             return
         # The Decal tool owns Escape and Delete while it is on.
         if self.decal_tool.active and not self.play_mode:

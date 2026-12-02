@@ -181,10 +181,10 @@ def probe_movers(out, ticks=300):
 def probe_aabb(out, batches=200, per=2000):
     from engine import brush_geometry as bg
     from engine.constants import brush_aabb_bounds
-    show = _copy(_maps('_SHOWCASE.json'))
+    angled = _copy(_maps('Angled_Brush_Test.json'))
     box = {'pos': [1.0, 2.0, 3.0], 'size': [64.0, 64.0, 64.0], 'name': 'b',
            'textures': {}, 'color': [1, 1, 1]}
-    cut = next(b for b in show if 'geometry' in b)
+    cut = next(b for b in angled if 'geometry' in b)
     if hasattr(bg, 'local_convex'):
         # Stage 2d stores local planes: hand it the brush as its loader would.
         from engine import brush_placement as bp
@@ -221,7 +221,7 @@ def probe_static(out, reps=15):
     from engine.spatial_grid import SpatialGrid
     from engine.render_table import RenderTable
     from plugins.bigworld.manager import BigWorldManager
-    for label, name in (('big', 'BigWorld_streaming_test.json'), ('show', '_SHOWCASE.json')):
+    for label, name in (('big', 'BigWorld_streaming_test.json'), ('simple', 'Simple_Map_Test_Extended.json')):
         raw = _copy(_maps(name))
         if any('geometry' in b for b in raw):
             try:
@@ -252,7 +252,7 @@ def probe_static(out, reps=15):
 def probe_ai(out, batches=60):
     import numpy as np
     from engine.spatial_grid import SpatialGrid
-    for label, name in (('big', 'BigWorld_streaming_test.json'), ('show', '_SHOWCASE.json')):
+    for label, name in (('big', 'BigWorld_streaming_test.json'), ('simple', 'Simple_Map_Test_Extended.json')):
         raw = _copy(_maps(name))
         try:
             from engine import brush_placement as bp
@@ -393,7 +393,7 @@ def probe_frames(out, frames=150):
     from engine.renderer.forward import ForwardRenderer
     keep = passes._context(640, 360)
     source = _runtime_source()
-    for label, name in (('big', 'BigWorld_streaming_test.json'), ('show', '_SHOWCASE.json')):
+    for label, name in (('big', 'BigWorld_streaming_test.json'), ('simple', 'Simple_Map_Test_Extended.json')):
         renderer = ForwardRenderer(None)
         renderer.shadows_enabled = False
         renderer.set_grid(4096, 64)
@@ -459,7 +459,7 @@ def probe_frames(out, frames=150):
 
 #: A map the tree does not have is skipped (MonsterTest in MiniWind; the
 #: game's own world and a cave in Fio), so one probe serves both.
-GAMEPLAY_MAPS = (('show', '_SHOWCASE.json'), ('monster', 'MonsterTest.json'),
+GAMEPLAY_MAPS = (('simple', 'Simple_Map_Test_Extended.json'), ('monster', 'MonsterTest.json'),
                  ('big', 'BigWorld_streaming_test.json'), ('office', 'Office_Corridor.json'),
                  ('world', 'miniwind_world.json'), ('cave', 'cave01.json'))
 

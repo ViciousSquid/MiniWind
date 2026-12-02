@@ -37,7 +37,8 @@ MAPS = {
     # sprites, so the stored set is MiniWind's, recorded with this script's
     # --update (Fio's other stock maps are not shipped).
     "Office_Corridor": (None, (2, 24)),
-    "_SHOWCASE": (None, (2, 24)),               # sky, movers, water, decals, models
+    # Over its pool (water with caustics); Play: glass, fog, monsters, a prop.
+    "Simple_Map_Test_Extended": ((-192.0, 180.0, 560.0, -90.0, -48.5), (2, 24)),
 }
 
 #: Where a map in :data:`MAPS` is read from.

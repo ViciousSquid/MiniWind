@@ -1,6 +1,6 @@
 """Compare kiosk presentation on the 3D view's widget with the native kiosk window.
 
-    python tools/bench_kiosk_presentation.py [--map maps/_SHOWCASE.json]
+    python tools/bench_kiosk_presentation.py [--map maps/cave06.json]
         [--seconds 20] [--warmup 4] [--repeats 2] [--mode Fullscreen]
         [--size 1280x720] [--vsync on|off] [--json OUT]
 
@@ -200,7 +200,7 @@ def _summary(runs):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument('--map', default='maps/_SHOWCASE.json')
+    parser.add_argument('--map', default='maps/cave06.json')
     parser.add_argument('--seconds', type=float, default=20.0)
     parser.add_argument('--warmup', type=float, default=4.0)
     parser.add_argument('--repeats', type=int, default=2)

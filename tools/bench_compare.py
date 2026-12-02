@@ -56,7 +56,7 @@ import tracemalloc
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 
 DEFAULT_MAPS = [
-    "maps/_SHOWCASE.json",
+    "maps/cave06.json",
     "maps/MonsterTest.json",
     "maps/Terrain_Test_medium.json",
     "maps/Portal_Test.json",

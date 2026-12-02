@@ -1,6 +1,6 @@
 """Water benchmark: what the water pass costs, deterministically.
 
-    xvfb-run -a python tools/bench_water.py [--scenes devtest,monster,showcase,pool]
+    xvfb-run -a python tools/bench_water.py [--scenes devtest,monster,pool]
         [--size 1280x720] [--frames 40] [--sky cloudy|space|none]
         [--quality expensive|cheap] [--json OUT] [--images DIR] [--diff DIR]
 
@@ -66,9 +66,6 @@ SCENES = {
     'monster': ('MonsterTest.json', [
         ('pool', *_look((-256.0, 160.0, 784.0), 180.0, -18.0)),
     ]),
-    'showcase': ('_SHOWCASE.json', [
-        ('pool', *_look((960.0, 240.0, 420.0), 180.0, -12.0)),
-    ]),
     'pool': (None, [
         ('wide', (-700.0, 160.0, 900.0), (100.0, -60.0, -300.0)),
     ]),
@@ -127,7 +124,7 @@ def _map_world(name):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument('--scenes', default='devtest,monster,showcase,pool')
+    ap.add_argument('--scenes', default='devtest,monster,pool')
     ap.add_argument('--size', default='1280x720')
     ap.add_argument('--frames', type=int, default=40)
     ap.add_argument('--sky', choices=sorted(SKIES), default='none')

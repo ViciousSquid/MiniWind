@@ -13,9 +13,28 @@ pytest.importorskip("PyQt5")
 
 pytestmark = [pytest.mark.qt, pytest.mark.gl, pytest.mark.integration]
 
-MAP = "tests/fixtures/maps/_SHOWCASE.json"   # Fio's example map (tests only)
-ORB = (960.0, 304.0, -192.0)            # the orb over the showcase's pool
-EYE = (620.0, 210.0, 200.0)
+MAP = "tests/fixtures/maps/Simple_Map_Test_Extended.json"   # its pool (tests only)
+ORB = (-192.0, 100.0, 384.0)            # an orb the test hangs over the pool
+EYE = (-192.0, 260.0, 720.0)
+TARGET = (-192.0, -40.0, 330.0)
+
+
+def _level():
+    """The map, with an ORB Effect floating over its pool (Fio's showcase
+    has one; MiniWind does not keep that map)."""
+    import json
+    with open(MAP, encoding="utf-8") as handle:
+        level = json.load(handle)
+    level["things"].append({
+        "type": "effect", "pos": list(ORB), "io_connections": [],
+        "properties": {
+            "type": "effect", "name": "Orb", "id": "orb-over-the-pool",
+            "effect_type": "ORB", "orb_texture": "assets/textures/effects/orb05.gif",
+            "width": 256, "height": 256, "intensity": 1, "colour": [255, 110, 25],
+            "light_enabled": True, "light_radius": 398.28, "light_intensity": 2.5,
+            "light_colour": [74, 155, 255], "effect_seed": 1946512464,
+            "emitter": "NONE"}})
+    return level
 
 
 def _look_at_pool(session):
@@ -25,7 +44,7 @@ def _look_at_pool(session):
     if view.renderer is None or not view.renderer.ready:
         pytest.skip("no OpenGL context")
     view.sysmon.set_active(False)
-    eye, target = glm.vec3(*EYE), glm.vec3(960.0, 150.0, -192.0)
+    eye, target = glm.vec3(*EYE), glm.vec3(*TARGET)
     d = glm.normalize(target - eye)
     view.set_editor_camera(eye, math.degrees(math.atan2(d.z, d.x)),
                            math.degrees(math.asin(d.y)))
@@ -36,7 +55,7 @@ def _look_at_pool(session):
 
 
 def test_the_orb_over_the_pool_is_handed_to_the_water_pass(fio_session):
-    session = fio_session(MAP, size=(240, 200))
+    session = fio_session(_level(), size=(240, 200))
     renderer = _look_at_pool(session)
     assert renderer._effects_write_depth
     effects = renderer._reflected_effects
@@ -46,7 +65,7 @@ def test_the_orb_over_the_pool_is_handed_to_the_water_pass(fio_session):
 
 
 def test_cheap_water_asks_nothing_of_the_effects(fio_session):
-    session = fio_session(MAP, size=(240, 200))
+    session = fio_session(_level(), size=(240, 200))
     renderer = _look_at_pool(session)
     renderer.water_quality = 'cheap'
     session.publish()
@@ -58,7 +77,7 @@ def test_cheap_water_asks_nothing_of_the_effects(fio_session):
 def test_the_reflection_shows_in_the_water(fio_session):
     """The water under the orb differs with the reflection on and off; the
     orb itself, and the water far from it, do not."""
-    session = fio_session(MAP, size=(240, 200))
+    session = fio_session(_level(), size=(240, 200))
     renderer = _look_at_pool(session)
 
     def frame():
@@ -93,7 +112,7 @@ def test_the_shaders_carry_the_reflection_and_the_solid_cutoff(fio_session):
     water = shaders.DEFAULT_SHADERS['water.frag']
     assert 'vec4 reflectEffects(' in water and 'uniform int effectCount;' in water
     assert '#define MAX_REFLECTED_EFFECTS 4' in water
-    session = fio_session(MAP, size=(160, 120))
+    session = fio_session(_level(), size=(160, 120))
     renderer = session.view.renderer
     if renderer is None or not renderer.ready:
         pytest.skip("no OpenGL context")

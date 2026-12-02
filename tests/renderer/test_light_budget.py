@@ -111,7 +111,8 @@ def test_terrain_shadow_only_reads_spare_ubo_lanes_and_preserves_normal_light():
     assert 'terrainShadowOnly' not in terrain
     assert 'terrainShadowStrength' not in terrain
     assert 'result *= terrainShadowMask;' in terrain
-    assert 'result += (1.0 - shadow) * diff * fioLightColor(i, FragPos)' in terrain
+    # Fio 3.6 lights the terrain by each light's (banded) level.
+    assert 'result += (1.0 - shadow) * level * fioLightColor(i, FragPos)' in terrain
     assert 'calcPointShadow' in terrain
     regular = shaders.light_ubo_source(shaders.DEFAULT_SHADERS['lit.frag'])
     assert 'terrainShadowMask' not in regular

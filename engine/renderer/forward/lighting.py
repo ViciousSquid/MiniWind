@@ -146,6 +146,7 @@ class LightingMixin:
                      'brush_instanced', 'lit_brush_instanced', 'geo_textured',
                      'geo_batched', 'water', 'terrain'):
             self._configure_light_ubo_program(name)
+        self._configure_volume_blocks()
         self._ensure_light_ubo(self.MAX_LIGHTS)
 
     def _ensure_light_ubo(self, capacity):
@@ -213,9 +214,18 @@ class LightingMixin:
             weights = tuple(float(fade[1].get(slot, 1.0)) for slot in active_lights)
         # indices.z: the light's cookie layer + 1, or 0 (no image is sampled).
         cookie_layers = self._cookie_layers(table, active_lights)
+        # Water caustics (light_caustic): their lights animate, so the block
+        # is packed again each frame while one is in it.
+        caustic_column = getattr(table, 'light_caustic', None)
+        caustics = None
+        if caustic_column is not None and len(active_lights):
+            rows = caustic_column[active_lights]
+            if rows[:, 0].any():
+                caustics = rows
         key = ('dense', id(table), table.generation, count,
                tuple(active_lights.tolist()), weights,
-               None if cookie_layers is None else tuple(cookie_layers.tolist()))
+               None if cookie_layers is None else tuple(cookie_layers.tolist()),
+               None if caustics is None else getattr(self, '_caustic_time', 0.0))
         if self._light_ubo_key == key:
             self._light_ubo_lights, self._light_ubo_count = lights, count
             return
@@ -263,6 +273,16 @@ class LightingMixin:
             active['indices'][:, 2] = cookie_layers
             # w: how bright a cookie light's image stays in its own shadow.
             active['params'][:, 3] = table.light_cookie_floor[active_lights]
+        if caustics is not None:
+            # A caustic light (engine.water_caustics): position.w and color.w
+            # its water's half widths (x, z), indices.y its half depth,
+            # indices.w its mode, params.w the water's clock (seconds).
+            mark = caustics[:, 0] > 0.0
+            active['position'][mark, 3] = caustics[mark, 1]
+            active['color'][mark, 3] = caustics[mark, 2]
+            active['indices'][mark, 1] = np.rint(caustics[mark, 3]).astype(np.int32)
+            active['indices'][mark, 3] = caustics[mark, 0].astype(np.int32)
+            active['params'][mark, 3] = getattr(self, '_caustic_time', 0.0) % 3600.0
 
         # The key is dropped every frame (the shadow slots it does not hold
         # are rebuilt), so the block is packed every frame; it is uploaded
@@ -283,6 +303,9 @@ class LightingMixin:
                 gl.GL_DYNAMIC_DRAW,
             )
             self._light_ubo_sent = packed
+        # The light volumes' boxes, in the same order (only with them on).
+        if getattr(getattr(self, 'shader_loader', None), 'volumes', False):
+            self._upload_volume_ubo(table, active_lights)
         self._light_ubo_key = key
         self._light_ubo_lights, self._light_ubo_count = lights, count
 
@@ -613,8 +636,9 @@ class LightingMixin:
                 "Fio 2.5.6 shadow rendering requires EntityTable state")
 
         caster_slots = self._kept_shadow_casters(table, caster_slots)
-        dense_model_slots = self._dense_shadow_model_slots(
-            entity_table, entity_hidden)
+        # The models that may cast, and below each light's own, kept while
+        # the entity table's versions stand (core/entity_rows.py).
+        dense_model_slots = self._kept_shadow_models(entity_table, entity_hidden)
 
         if len(lights) > self.MAX_SHADOW_LIGHTS:
             if camera_pos is not None:
@@ -683,8 +707,8 @@ class LightingMixin:
 
             in_slots, brush_keys = self._kept_casters_in_reach(
                 shadow_slot, table, caster_slots, lx, ly, lz, radius)
-            in_models, model_keys = self._collect_dense_shadow_models(
-                entity_table, dense_model_slots, lx, ly, lz, radius)
+            in_models, model_keys = self._kept_shadow_models_in_reach(
+                shadow_slot, entity_table, dense_model_slots, lx, ly, lz, radius)
 
             sig = (
                 round(lx, 3), round(ly, 3), round(lz, 3),
@@ -706,9 +730,9 @@ class LightingMixin:
 
         prev_fbo = int(gl.glGetIntegerv(gl.GL_FRAMEBUFFER_BINDING))
         prev_vp = gl.glGetIntegerv(gl.GL_VIEWPORT)
-        scissor_was = bool(gl.glIsEnabled(gl.GL_SCISSOR_TEST))
-        cull_was = bool(gl.glIsEnabled(gl.GL_CULL_FACE))
-        blend_was = bool(gl.glIsEnabled(gl.GL_BLEND))
+        scissor_was = gl_state.is_enabled(gl.GL_SCISSOR_TEST)
+        cull_was = gl_state.is_enabled(gl.GL_CULL_FACE)
+        blend_was = gl_state.is_enabled(gl.GL_BLEND)
         prev_program = int(gl.glGetIntegerv(gl.GL_CURRENT_PROGRAM))
         prev_shader = self._current_shader
         shader = self.shaders['depth_cube']

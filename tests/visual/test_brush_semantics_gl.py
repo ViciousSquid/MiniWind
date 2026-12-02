@@ -300,8 +300,9 @@ def test_natural_and_tiling_apply_to_angled_faces(renderer, context):
 def test_a_legacy_brush_draws_its_migrated_record(renderer, context):
     """Exercise the version-3 migration and its actual GL draw path.
 
-    The shipped _SHOWCASE map is now version 5 and already stores its face
-    materials on the planes. Recreate the two former legacy conditions by
+    The fixture maps are version 5 and already store their face materials
+    on the planes. Recreate the two former legacy conditions (Fio reads two
+    of its showcase's brushes; MiniWind does not keep that map) by
     moving their canonical UV scales back to per-tag dictionaries and
     leaving the plane scale at 1.0. EditorState must migrate those authored
     values back onto the planes before rendering; an unmigrated brush sent
@@ -311,10 +312,10 @@ def test_a_legacy_brush_draws_its_migrated_record(renderer, context):
     from engine import brush_geometry as bg
     from tests.helpers.paths import REPO_ROOT
     names = _recording(renderer)
-    showcase = {b['id']: b for b in bs.shipped_maps(os.path.join(REPO_ROOT, 'tests', 'fixtures'))['_SHOWCASE.json']}
+    showcase = {b['id']: b for b in bs.shipped_maps(os.path.join(REPO_ROOT, 'tests', 'fixtures'))['Angled_Brush_Test.json']}
     raw = []
-    for number, bid in enumerate(('5b10b49b-9b6c-45d9-91ee-0b6f06970590',
-                                  '8c04e483-4d44-4217-a03d-32844a727043')):
+    for number, bid in enumerate(('37d98a48-0f7d-46a5-88cb-9cb28dca42aa',
+                                  '61303a75-94a4-41bc-8e67-26c79a2b7cfa')):
         # Start from the current canonical version-5 geometry, then author
         # one deliberate pre-version-5 UV-scale duplicate. This keeps the GL
         # migration test independent of whether a shipped map still carries
@@ -371,7 +372,7 @@ def test_save_and_reload_draw_the_same_geometry_and_uvs(renderer, context):
     ft.set_transform(edited, _cut_key(edited), natural=True)
     box = box_brush("box", (300, 40, 0), (64, 64, 64), textures={'top': 'Dev/128.jpg'},
                     uv_shift={'top': [0.5, 0.0]})
-    showcase = [b for b in bs.shipped_maps(os.path.join(REPO_ROOT, 'tests', 'fixtures'))['_SHOWCASE.json']
+    showcase = [b for b in bs.shipped_maps(os.path.join(REPO_ROOT, 'tests', 'fixtures'))['Angled_Brush_Test.json']
                 if bs.encoding(b) == 'convex']
     state = EditorState()
     state.load_from_data({'brushes': [edited, box] + showcase, 'things': []},

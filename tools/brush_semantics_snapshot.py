@@ -41,8 +41,8 @@ def _current():
     }
 
     # A null digest in the fixture is an intentional opt-out from whole-map
-    # digest pinning (currently _SHOWCASE: its canonical v5 layout is pinned
-    # by explicit structural assertions). Preserve that marker in both
+    # digest pinning (Fio uses it for its _SHOWCASE, which MiniWind does not
+    # keep; no MiniWind map opts out). Preserve that marker in both
     # drift-check and --write modes; all other maps remain fully digested.
     for name, entry in snapshot.items():
         baseline = recorded.get(name)

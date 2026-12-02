@@ -4,7 +4,7 @@ import math
 import time
 import os
 from PyQt5.QtWidgets import QWidget, QMenu, QFileDialog, QApplication
-from PyQt5.QtGui import QPainter, QPen, QBrush, QColor, QCursor, QFont, QPolygonF, QPixmap
+from PyQt5.QtGui import QPainter, QPainterPath, QPen, QBrush, QColor, QCursor, QFont, QFontMetrics, QPolygonF, QPixmap
 from PyQt5.QtCore import Qt, QRectF, QPointF, QPoint, QTimer
 from editor import model_wireframe
 from editor.things import (Thing, Light, PlayerStart, Speaker, ReflectionProbe, Prop, Monster,
@@ -13,6 +13,7 @@ from editor.things import (Thing, Light, PlayerStart, Speaker, ReflectionProbe, 
                           LightVolume)
 from engine import brush_geometry as bg  # convex/angled-brush geometry
 from engine import brush_placement
+from engine import change_detection
 from engine.constants import brush_aabb_bounds, PLAYER_HULL_SIZE
 from engine.entity_models import (model_path as entity_model_path,
                                   model_rotation, model_scale)
@@ -80,6 +81,19 @@ def rotate_step_for_grid(grid):
         return ROTATE_STEP_FOR_GRID[grid]
     nearest = min(ROTATE_STEP_FOR_GRID, key=lambda size: abs(size - grid))
     return ROTATE_STEP_FOR_GRID[nearest]
+
+
+#: The fixed looks a brush is drawn in (View2D.draw_brushes): pen colour and
+#: fill colour, as QColor arguments.
+_BRUSH_STYLE_COLOURS = {
+    'flash': ((255, 105, 180), (255, 105, 180, 60)),        # hot pink
+    'locked': ((255, 105, 97), (74, 4, 4, 20)),
+    'trigger': ((0, 255, 255, 150), (0, 255, 255, 30)),
+    'subtract': ((255, 0, 0), (255, 0, 0, 30)),
+    'mover': ((0, 120, 255), (0, 120, 255, 50)),
+    'door': ((228, 196, 164), (240, 128, 0, 22)),           # a very subtle Fio orange
+    'plain': ((211, 211, 211), (200, 200, 200, 30)),
+}
 
 
 class View2D(QWidget):
@@ -1317,6 +1331,13 @@ class View2D(QWidget):
 
                     for obj in group:
                         self._translate_object_2d(obj, d1, d2, a1_idx, a2_idx)
+                    # Every nudge of a burst is journalled, not only the one
+                    # that took the undo checkpoint: what keeps an index of
+                    # the brushes' bounds (each 2D view's cull index) brings
+                    # only the journalled rows up to date, and a brush left
+                    # at its first nudge's bounds would stop being drawn and
+                    # picked where it ended up once it was deselected.
+                    self.editor.state.mark_world_changed(group)
 
                     # Update views
                     self.update()
@@ -2203,27 +2224,137 @@ class View2D(QWidget):
         cull = self._brush_cull
         if cull is not None and cull[0] == key:
             return cull
-        bounds = np.empty((len(brushes), 6), dtype=np.float64)
-        always, groups, rows = [], {}, {}
-        world_bounds = brush_placement.world_bounds
-        for i, brush in enumerate(brushes):
-            rows[id(brush)] = i
-            name = brush_groups.group_of(brush)
-            if name:
-                groups.setdefault(name, []).append(i)
-            if brush_placement.is_dynamic(brush):
-                always.append(i)
-                bounds[i] = self._NO_BOUNDS
-                continue
-            try:
-                bounds[i] = world_bounds(brush)
-            except Exception:
-                # Left to is_brush_visible, as every brush was.
-                always.append(i)
-                bounds[i] = self._NO_BOUNDS
-        cull = (key, bounds, always, groups, rows)
+        if cull is not None and cull[0][1:] == key[1:]:
+            # The same list of the same rows at a later epoch: an edit. The
+            # editor's journal names the objects it touched, and only their
+            # rows (and their groups') are worked out again -- every edit of
+            # one brush used to walk the whole map for each 2D view.
+            patched = self._patch_brush_cull(cull, key, brushes)
+            if patched is not None:
+                if change_detection.ORACLE:
+                    self._check_brush_cull(patched, brushes)
+                self._brush_cull = patched
+                return patched
+        cull = self._build_brush_cull(key, brushes)
         self._brush_cull = cull
         return cull
+
+    def _cull_row(self, brush):
+        """``(bounds row, tested every repaint, group name)`` of one brush."""
+        name = brush_groups.group_of(brush)
+        if brush_placement.is_dynamic(brush):
+            return self._NO_BOUNDS, True, name
+        try:
+            return brush_placement.world_bounds(brush), False, name
+        except Exception:
+            # Left to is_brush_visible, as every brush was.
+            return self._NO_BOUNDS, True, name
+
+    def _build_brush_cull(self, key, brushes):
+        """The cull index of *brushes*, from every one of them."""
+        bounds = np.empty((len(brushes), 6), dtype=np.float64)
+        always, groups, rows = [], {}, {}
+        for i, brush in enumerate(brushes):
+            rows[id(brush)] = i
+            row, every, name = self._cull_row(brush)
+            bounds[i] = row
+            if name:
+                groups.setdefault(name, []).append(i)
+            if every:
+                always.append(i)
+        return (key, bounds, always, groups, rows)
+
+    def _patch_brush_cull(self, cull, key, brushes):
+        """*cull* brought up to *key*'s epoch from the editor's journal of
+        the objects touched since: their rows, and every row of a group one
+        of them is or was in (a group's members move together, and only the
+        ones selected are named). None when the journal cannot say -- it
+        reaches back too short a way, or names everything -- and the index
+        is built whole."""
+        state = self.editor.state
+        since = getattr(state, 'render_dirty_since', None)
+        if since is None or cull[0][0] is None:
+            return None
+        _limit, dirty = since(cull[0][0])
+        if dirty is None:
+            return None
+        _old_key, bounds, always, groups, rows = cull
+        touched = set()
+        for obj_id in dirty:
+            i = rows.get(obj_id)
+            if i is None:
+                # Something the index has never seen was touched: a brush
+                # that came into the list since (a streamed cell arriving
+                # swaps brushes in without changing how many there are), or
+                # an entity. An entity is no row of this index; a new brush
+                # means the rows are no longer the list's.
+                continue
+            if id(brushes[i]) != obj_id:
+                return None             # that row is another brush now
+            touched.add(i)
+        # The rows must still be the list's rows, each one: a brush swapped
+        # in keeps the count and may not be named by the journal at all.
+        if not self._rows_are(rows, brushes):
+            return None
+        if len(touched) * 4 > len(brushes):
+            return None                 # most of the map: build it whole
+        # A touched brush's group, as the index has it and as it is now.
+        names = set()
+        for name, members in groups.items():
+            if not touched.isdisjoint(members):
+                names.add(name)
+        for i in tuple(touched):
+            name = brush_groups.group_of(brushes[i])
+            if name:
+                names.add(name)
+        # Each touched row's group as the index has it: one pass over the
+        # named groups' members, not a search of every group for every row.
+        was_in = {}
+        for name in names:
+            members = groups.get(name, ())
+            touched.update(members)
+            for i in members:
+                was_in[i] = name
+        if not touched:
+            return (key, bounds, always, groups, rows)
+        if len(touched) * 4 > len(brushes):
+            # A touched brush's group is most of the map: build it whole.
+            return None
+        every = set(always)
+        regroup = False
+        for i in touched:
+            row, each, name = self._cull_row(brushes[i])
+            bounds[i] = row
+            (every.add if each else every.discard)(i)
+            if not regroup:
+                regroup = was_in.get(i, '') != (name or '')
+        if regroup:
+            groups = {}
+            for i, brush in enumerate(brushes):
+                name = brush_groups.group_of(brush)
+                if name:
+                    groups.setdefault(name, []).append(i)
+        return (key, bounds, sorted(every), groups, rows)
+
+    @staticmethod
+    def _rows_are(rows, brushes):
+        """Whether *rows* (``id(brush) -> row``) is exactly *brushes*, in
+        order: one identity read a brush, no bounds worked out."""
+        if len(rows) != len(brushes):
+            return False
+        get = rows.get
+        for i, brush in enumerate(brushes):
+            if get(id(brush)) != i:
+                return False
+        return True
+
+    def _check_brush_cull(self, patched, brushes):
+        """Oracle: a patched index is the index built whole."""
+        fresh = self._build_brush_cull(patched[0], brushes)
+        if not (np.array_equal(patched[1], fresh[1], equal_nan=True)
+                and patched[2] == fresh[2] and patched[3] == fresh[3]
+                and patched[4] == fresh[4]):
+            change_detection.missed("the patched 2D cull index differs from one built whole")
 
     def _edited_rows(self, brushes, groups, rows):
         """The rows of the brushes a tool may be writing in place now."""
@@ -2302,6 +2433,7 @@ class View2D(QWidget):
                      self.pan_offset.x(), self.pan_offset.y(), self.zoom_factor,
                      self.view_type in ('front', 'side'))
 
+        styles = {}             # (look) -> (QPen, QBrush) made this repaint
         for brush in self._brushes_in_view(visible_bounds, axis1_idx, axis2_idx):
             # CULL brush if not visible
             if not self.is_brush_visible(brush, visible_bounds, axis1_idx, axis2_idx):
@@ -2316,44 +2448,66 @@ class View2D(QWidget):
             is_mover = brush.get('is_mover', False)
             is_door = brush.get('is_door', False)
             
-            # Check for flash effect (takes precedence over other colors)
+            # Check for flash effect (takes precedence over other colors).
+            # The clock is read only for a brush that has been flashed: a
+            # brush that never was has no time to compare it with.
             is_flashing = False
             flash_until = brush.get('_flash_until', 0)
-            if flash_until > time.time():
+            if flash_until and flash_until > time.time():
                 is_flashing = True
-            
+
             # Apply colors based on state (flash overrides everything)
             if is_flashing:
-                pen_color = QColor(255, 105, 180)  # Hot pink
-                fill_color = QColor(255, 105, 180, 60)
+                style = 'flash'
             elif is_locked:
-                pen_color = QColor(255, 105, 97) 
-                fill_color = QColor(74,4,4, 20)
+                style = 'locked'
             elif is_trigger:
-                pen_color = QColor(0, 255, 255, 150)
-                fill_color = QColor(0, 255, 255, 30)
+                style = 'trigger'
             elif is_subtractive:
-                pen_color = QColor(255, 0, 0)
-                fill_color = QColor(255, 0, 0, 30)
+                style = 'subtract'
             elif is_fog:
+                style = None
+            elif is_mover and is_door:
+                style = 'mover_door'        # half mover blue, half door orange
+            elif is_mover:
+                style = 'mover'
+            elif is_door:
+                style = 'door'
+            else:
+                style = 'plain'
+            highlighted = is_selected and not is_flashing   # flash is not overridden
+            dashed = (is_trigger or is_fog) and not is_selected and not is_flashing
+            if style is None:
+                # Fog is drawn in its own colour: a pen and a fill of its own.
                 fog_color_rgb = brush.get('fog_color', [0.5, 0.6, 0.7])
                 pen_color = QColor.fromRgbF(fog_color_rgb[0], fog_color_rgb[1], fog_color_rgb[2])
-                fill_color = QColor.fromRgbF(fog_color_rgb[0], fog_color_rgb[1], fog_color_rgb[2], 0.3)
-            elif is_mover:
-                pen_color = QColor(0, 120, 255)
-                fill_color = QColor(0, 120, 255, 50)
+                fill = QBrush(QColor.fromRgbF(
+                    fog_color_rgb[0], fog_color_rgb[1], fog_color_rgb[2], 0.3))
+                if highlighted:
+                    pen_color = QColor(255, 255, 0)
+                pen = QPen(pen_color, 2 if is_selected else 1)
+                if dashed:
+                    pen.setStyle(Qt.DashLine)
             else:
-                pen_color = QColor(211, 211, 211)
-                fill_color = QColor(200, 200, 200, 30)
-
-            if is_selected and not is_flashing:  # Don't override flash with selection
-                pen_color = QColor(255, 255, 0)
-            
-            pen = QPen(pen_color, 2 if is_selected else 1)
-            if (is_trigger or is_fog) and not is_selected and not is_flashing: 
-                pen.setStyle(Qt.DashLine)
+                # One of a few fixed looks: its pen and fill are made the
+                # first time a brush of this repaint has it, not for every
+                # brush (two QColors, a QPen and a QBrush each).
+                look = (style, is_selected, highlighted, dashed)
+                made = styles.get(look)
+                if made is None:
+                    pen_rgba, fill_rgba = _BRUSH_STYLE_COLOURS[
+                        'mover' if style == 'mover_door' else style]
+                    pen_color = QColor(255, 255, 0) if highlighted else QColor(*pen_rgba)
+                    pen = QPen(pen_color, 2 if is_selected else 1)
+                    if dashed:
+                        pen.setStyle(Qt.DashLine)
+                    # A mover door's two halves are painted separately after.
+                    fill_brush = (QBrush(Qt.NoBrush) if style == 'mover_door'
+                                  else QBrush(QColor(*fill_rgba)))
+                    made = styles[look] = (pen, fill_brush)
+                pen, fill = made
             painter.setPen(pen)
-            painter.setBrush(QBrush(fill_color))
+            painter.setBrush(fill)
 
             pos = brush['pos']
             size = brush['size']
@@ -2386,8 +2540,14 @@ class View2D(QWidget):
                 painter.drawPolygon(poly)
             else:
                 painter.drawRect(screen_rect)
+            if style == 'mover_door':
+                outline = (list(poly) if hull else
+                           [screen_rect.topLeft(), screen_rect.topRight(),
+                            screen_rect.bottomRight(), screen_rect.bottomLeft()])
+                self._draw_mover_door_half(painter, outline, pen)
 
-                        # Build combined type label for trigger/mover/door
+            # The type label (TRIGGER / MOVER / DOOR) runs along the brush's
+            # long side and turns with it, kept the right way up.
             type_labels = []
             if is_trigger:
                 type_labels.append("TRIGGER")
@@ -2395,14 +2555,14 @@ class View2D(QWidget):
                 type_labels.append("MOVER")
             if is_door:
                 type_labels.append("DOOR")
-            
             if type_labels:
-                painter.setPen(QColor(255, 255, 255, 180))
-                font = painter.font()
-                font.setPointSize(10)
-                painter.setFont(font)
-                label_text = " / ".join(type_labels)
-                painter.drawText(screen_rect, Qt.AlignCenter, label_text)
+                outline = (list(poly) if hull else
+                           [screen_rect.topLeft(), screen_rect.topRight(),
+                            screen_rect.bottomRight(), screen_rect.bottomLeft()])
+                motion = (self.motion_on_screen(brush)
+                          if (is_mover or is_door) else None)
+                self._draw_brush_type_label(painter, " / ".join(type_labels), outline,
+                                            motion)
 
             # Show the exact runtime trigger AABB when requested.
             if is_selected and is_trigger and brush.get('show_aabb_bounds', False):
@@ -2422,29 +2582,187 @@ class View2D(QWidget):
                 painter.drawRect(aabb_rect)
                 painter.restore()
 
-            # Add mover label
-            if is_mover:
-                painter.setPen(QColor(255, 255, 255, 180))
-                font = painter.font()
-                font.setPointSize(10)
-                painter.setFont(font)
-                painter.drawText(screen_rect.adjusted(0, 0, -5, -5), Qt.AlignRight | Qt.AlignBottom, "MOVER")
-            
-            # Add door label
-            if is_door:
-                painter.setPen(QColor(255, 255, 255, 180))
-                font = painter.font()
-                font.setPointSize(10)
-                painter.setFont(font)
-                painter.drawText(screen_rect.adjusted(0, 0, -5, -5), Qt.AlignRight | Qt.AlignBottom, "DOOR")
-            
-            
+
             # A lone selected brush keeps its own resize handles; when several
             # objects are selected the unified group box owns the handles instead.
             if is_selected and not is_locked and not group_active:
                 self.draw_resize_handles(painter, screen_rect)
 
             self.draw_brush_color_tag(painter, brush, screen_rect)
+
+    #: The type label's largest and smallest point sizes; below the smallest
+    #: (a brush seen edge-on, or far out) it is left off.
+    TYPE_LABEL_POINTS = (10, 6)
+
+    @staticmethod
+    def type_label_angle(outline):
+        """Degrees to turn a label so it runs along the longest edge of
+        *outline* (screen points), kept upright: in [-90, 90)."""
+        best, angle = -1.0, 0.0
+        for i, a in enumerate(outline):
+            b = outline[(i + 1) % len(outline)]
+            dx, dy = b.x() - a.x(), b.y() - a.y()
+            length = dx * dx + dy * dy
+            if length > best + 1e-6:
+                best, angle = length, math.degrees(math.atan2(dy, dx))
+        while angle >= 90.0:
+            angle -= 180.0
+        while angle < -90.0:
+            angle += 180.0
+        return angle
+
+    @classmethod
+    def brush_frame(cls, outline):
+        """``(cx, cy, angle, length, thickness)`` of a brush *outline*
+        (screen points): its centre, the upright angle of its long side, and
+        its extent along and across that side."""
+        angle = cls.type_label_angle(outline)
+        cx = sum(p.x() for p in outline) / len(outline)
+        cy = sum(p.y() for p in outline) / len(outline)
+        rad = math.radians(angle)
+        ux, uy = math.cos(rad), math.sin(rad)
+        along = [(p.x() - cx) * ux + (p.y() - cy) * uy for p in outline]
+        across = [-(p.x() - cx) * uy + (p.y() - cy) * ux for p in outline]
+        return cx, cy, angle, max(along) - min(along), max(across) - min(across)
+
+    def _draw_mover_door_half(self, painter, outline, pen):
+        """A mover door is half mover blue and half door orange, split by a 45-degree diagonal through the brush's centre
+        in its own frame (so it turns with the brush). A line through the
+        centre halves the brush whatever its shape is."""
+        if len(outline) < 3:
+            return
+        cx, cy, angle, length, thickness = self.brush_frame(outline)
+        if length <= 0 or thickness <= 0:
+            return
+        reach = (length + thickness) * 2.0
+        # The separator runs through the centre at 45 degrees to the long side
+        # (rising left to right); the orange half is below and to its right.
+        dx, dy = 1.0, -1.0
+        norm = math.hypot(dx, dy)
+        nx, ny = -dy / norm, dx / norm
+        blue = QColor(*_BRUSH_STYLE_COLOURS['mover'][1])
+        orange = QColor(*_BRUSH_STYLE_COLOURS['door'][1])
+        orange.setAlpha(blue.alpha())           # as strong as the blue
+        ux, uy = dx / norm * reach, dy / norm * reach
+        far = QPolygonF([QPointF(-ux, -uy), QPointF(ux, uy),
+                         QPointF(ux + nx * reach, uy + ny * reach),
+                         QPointF(-ux + nx * reach, -uy + ny * reach)])
+        near = QPolygonF([QPointF(-ux, -uy), QPointF(ux, uy),
+                          QPointF(ux - nx * reach, uy - ny * reach),
+                          QPointF(-ux - nx * reach, -uy - ny * reach)])
+        painter.save()
+        clip = QPainterPath()
+        clip.addPolygon(QPolygonF(list(outline)))
+        clip.closeSubpath()
+        painter.setClipPath(clip)
+        painter.translate(cx, cy)
+        painter.rotate(angle)
+        painter.setPen(Qt.NoPen)
+        painter.setBrush(QBrush(blue))
+        painter.drawPolygon(near)
+        painter.setBrush(QBrush(orange))
+        painter.drawPolygon(far)
+        painter.restore()
+        # The outline over both halves, as drawn for any mover.
+        painter.save()
+        painter.setPen(pen)
+        painter.setBrush(Qt.NoBrush)
+        painter.drawPolygon(QPolygonF(list(outline)))
+        painter.restore()
+
+    #: Screen size of the movement arrow beside a mover's or door's label,
+    #: and the gap between them, in pixels.
+    MOTION_ARROW = 9
+    MOTION_GAP = 6
+
+    def motion_on_screen(self, brush):
+        """Which way a mover or door travels, as this view shows it:
+        ``('arrow', degrees)`` (screen angle, clockwise from the right), or
+        None -- also when it moves along the view's depth, which another view
+        shows. A mover door moves as its mover does."""
+        from engine.logic_movers import DOOR_DIRECTION_MAP
+        if brush.get('is_mover'):
+            raw = brush.get('direction', [0, 1, 0])
+        else:
+            raw = DOOR_DIRECTION_MAP.get(brush.get('door_direction', ''), [0, 1, 0])
+        try:
+            d = [float(raw[0]), float(raw[1]), float(raw[2])]
+        except (TypeError, ValueError, IndexError):
+            return None
+        norm = math.sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2])
+        if not norm or not math.isfinite(norm):
+            return None
+        d = [v / norm for v in d]
+        names = self.get_axes()
+        if names[0] is None:
+            return None
+        index = {'x': 0, 'y': 1, 'z': 2}
+        a1, a2 = index[names[0]], index[names[1]]
+        flip = -1.0 if self.view_type in ('front', 'side') else 1.0
+        sx, sy = d[a1], flip * d[a2]           # screen right, screen down
+        if math.hypot(sx, sy) > 0.35:
+            return ('arrow', math.degrees(math.atan2(sy, sx)))
+        return None                             # along this view's depth
+
+    @classmethod
+    def _draw_motion_mark(cls, painter, x, y, motion):
+        """The tiny arrow centred on (x, y), pointing *motion*'s way."""
+        _kind, degrees = motion
+        size = cls.MOTION_ARROW
+        colour = QColor(255, 255, 255, 200)
+        painter.save()
+        painter.translate(x, y)
+        painter.setRenderHint(QPainter.Antialiasing, True)
+        painter.rotate(degrees)
+        painter.setPen(QPen(colour, 1.5))
+        painter.drawLine(QPointF(-size / 2.0, 0.0), QPointF(size / 2.0 - 2.0, 0.0))
+        painter.setPen(Qt.NoPen)
+        painter.setBrush(colour)
+        painter.drawPolygon(QPolygonF([QPointF(size / 2.0, 0.0),
+                                       QPointF(size / 2.0 - 4.0, -3.0),
+                                       QPointF(size / 2.0 - 4.0, 3.0)]))
+        painter.restore()
+
+    def _draw_brush_type_label(self, painter, text, outline, motion=None):
+        """*text* centred in the brush *outline* (screen points), turned to
+        run along its long side and shrunk to fit inside it; with *motion*
+        (:meth:`motion_on_screen`) a tiny arrow just past its end shows which
+        way the brush travels. The arrow is the first thing left off when the
+        brush is too small for both."""
+        if len(outline) < 3:
+            return
+        cx, cy, angle, length, thickness = self.brush_frame(outline)
+        font = QFont(painter.font())
+        largest, smallest = self.TYPE_LABEL_POINTS
+        mark = self.MOTION_ARROW + self.MOTION_GAP if motion is not None else 0
+        fitted = None
+        for room in ((mark, 0) if mark else (0,)):
+            for points in range(largest, smallest - 1, -1):
+                font.setPointSize(points)
+                metrics = QFontMetrics(font)
+                if (metrics.horizontalAdvance(text) + room <= length - 6
+                        and metrics.height() <= thickness):
+                    fitted = room
+                    break
+            if fitted is not None:
+                break
+        if fitted is None:
+            return                      # too small to read: leave it off
+        text_width = QFontMetrics(font).horizontalAdvance(text)
+        shift = -fitted / 2.0           # text and arrow centred as one
+        painter.save()
+        painter.setFont(font)
+        painter.setPen(QColor(255, 255, 255, 180))
+        painter.translate(cx, cy)
+        painter.rotate(angle)
+        box = QRectF(-length / 2.0 + shift, -thickness / 2.0, length, thickness)
+        painter.drawText(box, Qt.AlignCenter, text)
+        painter.restore()
+        if fitted:
+            along = shift + text_width / 2.0 + self.MOTION_GAP + self.MOTION_ARROW / 2.0
+            rad = math.radians(angle)
+            self._draw_motion_mark(painter, cx + math.cos(rad) * along,
+                                   cy + math.sin(rad) * along, motion)
 
     @staticmethod
     def _brush_screen_rect(pos, size, axis1, axis2, transform):
@@ -4455,7 +4773,13 @@ class View2D(QWidget):
             self._end_light_volume_drag()
             self.update()
             return
-        action_taken = self.is_dragging_object or self.is_resizing_brush
+        # A drag or a resize is an edit once it has changed something -- when
+        # it took its undo checkpoint. A press and release on an object with
+        # no movement is a click: it used to count as an edit all the same,
+        # marking the map modified and re-deriving everything keyed on the
+        # world for a selection.
+        action_taken = ((self.is_dragging_object and self._object_drag_undo_saved)
+                        or (self.is_resizing_brush and self._brush_resize_undo_saved))
 
         # A component drag commits on button-up — one drag, one undo step.
         if event.button() == Qt.LeftButton and self._components().drag is not None:
@@ -4646,6 +4970,10 @@ class View2D(QWidget):
         add_effect_action = menu.addAction("Effect")
         add_player_start_action = menu.addAction("PlayerStart")
         add_prop_action = menu.addAction("Prop")
+        add_prop_physics_action = menu.addAction("PROP_Physics")
+        add_prop_physics_action.setToolTip(
+            "A Prop the physics simulates: it falls, is pushed, stacks and "
+            "can be carried. A Prop is scenery and never moves.")
         add_monster_action = menu.addAction("Monster")
         add_speaker_action = menu.addAction("Speaker")
         add_logic_spawner_action = menu.addAction("Spawner")
@@ -4752,10 +5080,20 @@ class View2D(QWidget):
             # The clicked height is the feet. Spawn.pos remains the runtime's
             # hull centre; top view places the feet on the Y=0 reference plane.
             feet_y = 0.0 if self.view_type == 'top' else pos_3d[1]
+            # Never created in the ground: raised onto the floor (or terrain)
+            # it would otherwise stand inside (editor/placement.py).
+            from editor.placement import standing_feet
+            feet_y = standing_feet(
+                pos_3d[0], pos_3d[2], feet_y, PLAYER_HULL_SIZE[1],
+                self.main_window.state.brushes,
+                terrain=getattr(self.main_window, 'terrain', None))
             pos_3d[1] = feet_y + PLAYER_HULL_SIZE[1] / 2.0
             new_thing = PlayerStart(pos=pos_3d)
         elif action == add_prop_action:
             new_thing = Prop(pos=pos_3d)
+        elif action == add_prop_physics_action:
+            from engine.prop_entity import PROP_Physics
+            new_thing = PROP_Physics(pos=pos_3d)
         elif action == add_speaker_action: 
             new_thing = Speaker(pos=pos_3d)
         elif action == add_probe_action:

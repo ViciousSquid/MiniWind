@@ -503,7 +503,7 @@ class EditorState:
         changed = []
         for thing in self.things:
             props = getattr(thing, 'properties', None)
-            if (not isinstance(props, dict) or props.get('type') != 'prop'
+            if (not isinstance(props, dict) or props.get('type') not in ('prop', 'prop_physics')
                     or not props.get('collect_enabled')
                     or props.get('collect_type') != 'item'):
                 continue
@@ -942,7 +942,7 @@ class EditorState:
             # *owned*: the caller parsed *level_data* for this load and keeps
             # no other use of its records, so the stream may adopt them
             # rather than copy the whole map.
-            stream = EditorCellStream.for_level(level_data, adopt=owned)
+            stream = EditorCellStream.for_level(level_data, owned=owned)
         legacy = self.is_legacy_face_layout(level_data)
         world_planes = self.is_world_plane_layout(level_data)
         if stream is not None:
@@ -1405,7 +1405,10 @@ class EditorState:
         stream = None
         if 'editor_camera' in state:
             from plugins.bigworld.editor_streaming import EditorCellStream
-            stream = EditorCellStream.for_level(state, state['editor_camera'], adopt=True)
+            # The records were parsed a moment ago for this restore alone:
+            # the stream takes them as they are.
+            stream = EditorCellStream.for_level(state, state['editor_camera'],
+                                                owned=True)
             if stream is not None:
                 pinned = [entry[2] for entry in state.get('selection', [])
                           if isinstance(entry, (list, tuple)) and len(entry) > 2]

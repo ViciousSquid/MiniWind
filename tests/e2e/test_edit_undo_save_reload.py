@@ -18,8 +18,8 @@ from PyQt5.QtTest import QTest                  # noqa: E402
 
 pytestmark = [pytest.mark.qt, pytest.mark.integration]
 
-#: A map saved by Fio 3.5 (version 5, placements in the brush's own frame).
-MAP = "tests/fixtures/maps/_SHOWCASE.json"
+#: A version-5 map (placements in the brush's own frame).
+MAP = "tests/fixtures/maps/Simple_Map_Test_Extended.json"
 
 def _chord(window, key):
     """Ctrl+*key* the way a keyboard types it: Ctrl goes down and comes up.

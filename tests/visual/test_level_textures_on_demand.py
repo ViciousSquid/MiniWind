@@ -12,10 +12,9 @@ from engine.asset_archives import asset_exists, asset_listdir   # noqa: E402
 
 pytestmark = [pytest.mark.qt, pytest.mark.gl, pytest.mark.integration]
 
-MAP = "tests/fixtures/maps/_SHOWCASE.json"   # Fio's example map (tests only)
-# A map that names only a few of the shipped textures. Fio's showcase now uses
-# all but a handful of them and Fio reads its Wet_Decal_Test map here; the
-# fixture copy MiniWind keeps is the older showcase, which is still sparse.
+MAP = "maps/cave01.json"   # one of MiniWind's caves
+# A map that names only a few of the shipped textures (Fio reads its
+# Wet_Decal_Test map here): a cave names four.
 SPARSE_MAP = MAP
 IMAGES = (".png", ".jpg", ".jpeg", ".tga", ".gif")
 
@@ -66,8 +65,9 @@ def test_play_starts_with_every_texture_of_the_world_loaded(fio_session):
     session.view.grabFramebuffer()
     session.stop_play()
     assert _brush_textures(session) <= _loaded(session)
-    # Nothing was left for a frame of play to decode.
-    assert not [name for name in calls if name != "caulk.jpg"], calls
+    # Nothing was left for a frame of play to decode (but the render table's
+    # own caulk and nodraw, which it names whether or not the map does).
+    assert not [name for name in calls if name not in ("caulk.jpg", "nodraw.jpg")], calls
 
 
 def test_a_texture_applied_later_is_loaded_when_asked_for(fio_session):

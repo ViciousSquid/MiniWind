@@ -23,6 +23,7 @@ from engine.portal_transform import (
     mirror_point as _portal_mirror_point,
 )
 from .light_stream import ACTIVE_LIGHT_RANGE, LightStream   # noqa: F401  (re-exported)
+from .entity_rows import EntityRowsMixin
 
 
 @dataclass(frozen=True)
@@ -41,8 +42,9 @@ class RenderView:
     recursion_depth: int = 0
 
 
-class VisibilityMixin:
-    """Culling, classification, light selection and portal maths."""
+class VisibilityMixin(EntityRowsMixin):
+    """Culling, classification, light selection and portal maths; with
+    :class:`EntityRowsMixin`, the entity rows a view draws, kept by change."""
 
     PORTAL_RENDER_DISTANCE = 2048.0
 
@@ -185,13 +187,16 @@ class VisibilityMixin:
     def _view_eye(cls, view, camera_pos=None):
         """Where *view* actually looks from, as a ``glm.vec3``.
 
-        The *camera_pos* a frame is drawn with is the point it is centred on
-        -- in Play the player (qt_game_view), which the fog, the terrain's
-        detail and the culling follow -- and in an overhead view that is far
-        below the eye. Shading that depends on the direction the surface is
-        seen from (the water's Fresnel and its depth to the bed, the falls'
-        sheen and what of them the water hides) needs the eye itself.
-        Falls back to *camera_pos* without a usable *view*."""
+        The *camera_pos* a frame is drawn with is the point it is centred on.
+        In Play that is the player's position (``player.pos``, the middle of
+        the hull: logic_render), which the distance fog, the terrain's detail
+        and the culling follow. The eye is elsewhere: 40 units higher in first
+        person, and far above and behind in the overhead camera. Shading that
+        depends on where a surface is seen from -- whether the eye is above
+        or below the water, its Fresnel and depth to the bed, the glass's
+        Fresnel, a fog volume's ray, a wet decal's shine -- needs the eye
+        itself, which the view matrix holds. Falls back to *camera_pos*
+        without a usable *view*."""
         try:
             column = glm.inverse(view)[3]
             eye = (float(column[0]), float(column[1]), float(column[2]))
@@ -320,9 +325,19 @@ class VisibilityMixin:
         if self is not None:
             self._light_fade = None
         slots = table.light_slots
-        if len(slots):
-            slots = slots[usable(slots)]
-        return (table, slots)
+        if not len(slots):
+            return (table, slots)
+        light_version = getattr(table, 'light_version', None)
+        if self is None or light_version is None:
+            return (table, slots[usable(slots)])
+        # Editing: every light in the map is a candidate, so which of them
+        # light is worked out when a light changes, not every frame.
+        state = (table.generation, table.draw_version, light_version,
+                 hidden is None)
+        objects = (slots, self._entity_hidden_known(table, hidden))
+        return (table, self._entity_kept(
+            'lights', table, state, objects,
+            lambda: (slots[usable(slots)],), per_view=False)[0])
 
     def env_uniform_values(self):
         """The fog/ambient block as a ``{uniform_name: value}`` dict.

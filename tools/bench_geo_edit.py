@@ -28,7 +28,7 @@ what the world holds::
     xvfb-run -a python tools/bench_geo_edit.py --grid 12 24 48 \\
         --batching off elements multidraw --json out.json [--tree other/checkout]
 
-``--map maps/_SHOWCASE.json`` benchmarks a real map instead of the generated
+``--map maps/cave06.json`` benchmarks a real map instead of the generated
 field. ``--tree`` runs another checkout (the base revision has no shared store:
 its upload and allocation columns read 0).
 """

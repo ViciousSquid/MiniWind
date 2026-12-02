@@ -221,6 +221,13 @@ class SettingsWindow(QDialog):
 
         self.big_toolbar_buttons_checkbox = QCheckBox("Large Toolbar Buttons")
         layout.addWidget(self.big_toolbar_buttons_checkbox)
+
+        self.toolbar_zoom_checkbox = QCheckBox("Toolbar Zoom")
+        self.toolbar_zoom_checkbox.setToolTip(
+            "The toolbar's icons swell under the cursor, as the macOS Dock's do\n"
+            "(and the Play button's label). [Display] ToolbarZoom;\n"
+            "the console's ToolbarZoom switches it too.")
+        layout.addWidget(self.toolbar_zoom_checkbox)
         
         conn_group = QGroupBox("Connection Visualization")
         conn_layout = QVBoxLayout()
@@ -320,13 +327,23 @@ class SettingsWindow(QDialog):
         gameplay_group = QGroupBox("Gameplay")
         gameplay_layout = QVBoxLayout()
         
-        self.physics_checkbox = QCheckBox("Enable physics")
-        self.physics_checkbox.setToolTip(
-            "Physics for Play. Off, the player is not held by gravity or walls, "
-            "and the physics engine (Soma) is switched off altogether: it is not "
-            "loaded, and physics Props are ordinary scenery. Takes effect the "
-            "next time Play starts.")
-        gameplay_layout.addWidget(self.physics_checkbox)
+        from engine.physics import PHYSICS_MODES, PHYSICS_MODE_LABELS
+        physics_row = QHBoxLayout()
+        physics_row.addWidget(QLabel("Physics:"))
+        self.physics_combo = QComboBox()
+        for mode in PHYSICS_MODES:
+            self.physics_combo.addItem(PHYSICS_MODE_LABELS[mode], mode)
+        self.physics_combo.setToolTip(
+            "Physics for Play. Takes effect the next time Play starts.\n\n"
+            "Off: the player is not held by gravity or walls, and no physics "
+            "engine is loaded at all; physics Props are ordinary scenery.\n"
+            "Soma Basic: Soma, Fio's physics, in its light mode, for low-power "
+            "hardware (the default there).\n"
+            "Soma Advanced: Soma's mode for better hardware: reliable "
+            "body-on-body collision, momentum and settling, at 30 Hz.")
+        physics_row.addWidget(self.physics_combo)
+        physics_row.addStretch(1)
+        gameplay_layout.addLayout(physics_row)
         
         self.show_hud_checkbox = QCheckBox("Show HUD (health, etc.)")
         gameplay_layout.addWidget(self.show_hud_checkbox)
@@ -650,6 +667,8 @@ class SettingsWindow(QDialog):
         self.vsync_checkbox.setChecked(self.config.getboolean('Display', 'vsync', fallback=False))
         self.dpi_scaling_checkbox.setChecked(self.config.getboolean('Display', 'high_dpi_scaling', fallback=False))
         self.big_toolbar_buttons_checkbox.setChecked(self.config.getboolean('Display', 'big_toolbar_buttons', fallback=False))
+        self.toolbar_zoom_checkbox.setChecked(
+            self.config.getboolean('Display', 'ToolbarZoom', fallback=False))
         self.animate_connections_checkbox.setChecked(self.config.getboolean('Display', 'animate_connections', fallback=False))
         
         is_low_power, _ = self._detect_lowpower_platform()
@@ -660,7 +679,9 @@ class SettingsWindow(QDialog):
         self.lowpower_mode_checkbox.setChecked(self.config.getboolean('Renderer', 'lowpower_mode', fallback=default_lowpower_mode))
         self.shadows_enabled_checkbox.setChecked(self.config.getboolean('Renderer', 'shadows_enabled', fallback=default_shadows))
 
-        self.physics_checkbox.setChecked(self.config.getboolean('Settings', 'physics', fallback=True))
+        from engine.physics import physics_mode_from
+        self.physics_combo.setCurrentIndex(max(0, self.physics_combo.findData(
+            physics_mode_from(self.config, low_power=is_low_power))))
         from editor.main_window import gore_level_from
         self.gore_combo.setCurrentIndex(gore_level_from(self.config))
         self.restore_world_checkbox.setChecked(
@@ -766,6 +787,8 @@ class SettingsWindow(QDialog):
         self.config.set('Display', 'vsync', str(self.vsync_checkbox.isChecked()))
         self.config.set('Display', 'high_dpi_scaling', str(self.dpi_scaling_checkbox.isChecked()))
         self.config.set('Display', 'big_toolbar_buttons', str(self.big_toolbar_buttons_checkbox.isChecked()))
+        self.config.set('Display', 'ToolbarZoom',
+                        str(self.toolbar_zoom_checkbox.isChecked()))
         self.config.set('Display', 'animate_connections', str(self.animate_connections_checkbox.isChecked()))
         
         if not self.config.has_section('Editor'):
@@ -796,7 +819,10 @@ class SettingsWindow(QDialog):
         
         if not self.config.has_section('Settings'):
             self.config.add_section('Settings')
-        self.config.set('Settings', 'physics', str(self.physics_checkbox.isChecked()))
+        physics_mode = self.physics_combo.currentData() or 'advanced'
+        self.config.set('Settings', 'physics_mode', str(physics_mode))
+        # The old switch too, for a Fio that reads only that.
+        self.config.set('Settings', 'physics', str(physics_mode != 'off'))
         self.config.set('Settings', 'gore', str(self.gore_combo.currentIndex()))
         self.config.set('Settings', 'restore_world_on_stop',
                         str(self.restore_world_checkbox.isChecked()))

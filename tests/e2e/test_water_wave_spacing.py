@@ -8,7 +8,7 @@ pytest.importorskip("PyQt5")
 
 pytestmark = [pytest.mark.qt, pytest.mark.gl, pytest.mark.integration]
 
-MAP = "tests/fixtures/maps/_SHOWCASE.json"   # Fio's example map (tests only)
+MAP = "tests/fixtures/maps/Simple_Map_Test_Extended.json"   # its pool (tests only)
 
 
 def _water(session):
@@ -67,11 +67,13 @@ def test_the_two_ends_look_different(fio_session):
     if view.renderer is None or not view.renderer.ready:
         pytest.skip("no OpenGL context")
     view.sysmon.set_active(False)
-    eye, target = glm.vec3(620.0, 210.0, 200.0), glm.vec3(960.0, 60.0, -192.0)
+    eye, target = glm.vec3(-192.0, 180.0, 560.0), glm.vec3(-192.0, -80.0, 330.0)
     d = glm.normalize(target - eye)
     view.set_editor_camera(eye, math.degrees(math.atan2(d.z, d.x)),
                            math.degrees(math.asin(d.y)))
     brush = _water(session)
+    # The map's own swell is low (0.07): raise it so the spacing shows.
+    brush['water_wave_height'] = 0.5
 
     def frame(spread):
         brush['water_wave_spread'] = spread

@@ -25,8 +25,8 @@ from engine.change_journal import JOURNAL     # noqa: E402
 pytestmark = [pytest.mark.qt, pytest.mark.soak, pytest.mark.slow]
 
 # Fio's example maps MiniWind keeps as fixtures, and two of MiniWind's caves.
-MAPS = ("tests/fixtures/maps/_SHOWCASE.json", "tests/fixtures/maps/Office_Corridor.json",
-        "maps/cave01.json", "maps/cave06.json")
+MAPS = ("tests/fixtures/maps/Simple_Map_Test_Extended.json",
+        "tests/fixtures/maps/Office_Corridor.json", "maps/cave01.json", "maps/cave06.json")
 
 
 def _live_sinks():

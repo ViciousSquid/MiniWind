@@ -1,6 +1,6 @@
 name: Play - left click fires (native input, every platform)
 
-# On each desktop platform, a real Fio editor plays _SHOWCASE with the shotgun
+# On each desktop platform, a real Fio editor plays a fixture map with the shotgun
 # equipped and a left click is sent through the window system's own input
 # queue (tests/native/test_play_click_native.py). The click must fire the
 # weapon -- its ammunition goes down -- including with the hidden pointer
@@ -8,7 +8,7 @@ name: Play - left click fires (native input, every platform)
 # control test turns Play's mouse grab off and must see that bug come back,
 # so every platform shows the test really exercises it.
 #
-# MiniWind runs Fio's test (on Fio's showcase, a test fixture here) and its
+# MiniWind runs Fio's test (on Simple_Map_Test_Extended, a test fixture) and its
 # own (tests/miniwind/test_play_click_native.py): the same three checks on
 # MiniWind's Play -- its world, its game, a new character -- where a left
 # click is an attack.

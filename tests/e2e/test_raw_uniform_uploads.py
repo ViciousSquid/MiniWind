@@ -4,8 +4,9 @@
 ``glUniformMatrix4fv`` / ``glUniformMatrix3fv`` / ``glUniform3fv`` in the
 brush passes' per-row loops (6.3 -> 0.9 us a call).  These tests hold it to
 two things: the values GL ends up holding are exactly the wrappers', and a
-real frame of Fio's showcase map (``tests/fixtures/maps/_SHOWCASE.json``) --
-lit, textured angled, glow, water, glass and fog brushes -- sends none of
+real frame of a fixture map (``tests/fixtures/maps/Simple_Map_Test_Extended.json``,
+one of its lights made to cast shadows)
+-- lit, textured, glow, water, glass and fog brushes -- sends none of
 those rows through the wrappers any more, and draws the same pixels either way.
 """
 
@@ -191,10 +192,26 @@ def test_an_unresolvable_entry_point_is_never_called(monkeypatch):
     assert len(wrapped) == 1
 
 
+MAP = "tests/fixtures/maps/Simple_Map_Test_Extended.json"
+
+
+def shadowed_level():
+    """The map, with its light nearest the PlayerStart casting shadows, so a
+    frame has a shadow pass (Fio's showcase, which MiniWind does not keep,
+    has a shadowed light of its own; this map's lights cast none)."""
+    import json
+    with open(MAP, encoding="utf-8") as handle:
+        level = json.load(handle)
+    start = next(t["pos"] for t in level["things"] if t["type"] == "playerstart")
+    lights = [t for t in level["things"] if t["type"] == "light"]
+    nearest = min(lights, key=lambda t: sum((a - b) ** 2 for a, b in zip(t["pos"], start)))
+    nearest["properties"]["casts_shadows"] = True
+    return level
+
+
 # The child runs main.py's own start-up decision (it imports main before
-# OpenGL), plays 20 ticks of Fio's showcase map (a test fixture) on a stepped
-# clock, and paints one frame: reports which path the uploads took and saves
-# the pixels.
+# OpenGL), plays 20 ticks of a fixture map on a stepped clock, and paints one
+# frame: reports which path the uploads took and saves the pixels.
 _CHILD = r"""
 import json, os, random, sys, time, types
 sys.path.insert(0, os.getcwd())
@@ -207,7 +224,8 @@ app = QApplication([])
 from tests.helpers.session import FioTestSession
 from engine.renderer.core import uniform_rows as ur
 random.seed(5); np.random.seed(5)
-session = FioTestSession(app, "tests/fixtures/maps/_SHOWCASE.json")
+from tests.e2e.test_raw_uniform_uploads import shadowed_level
+session = FioTestSession(app, shadowed_level())
 session.view.sysmon.set_active(False)
 session.view.editor.config.set("Display", "show_fps", "False")
 # One clock for both processes: the effect clock's origin plus whole ticks
@@ -320,7 +338,7 @@ def test_a_showcase_frame_sends_no_row_uniform_through_the_wrappers(
     import OpenGL.GL as gl
     from engine.renderer.core import uniform_rows as ur
 
-    session = fio_session("tests/fixtures/maps/_SHOWCASE.json")
+    session = fio_session(shadowed_level())
     # The repository's settings.ini shows SysMon at launch; its live figures
     # (the last frame's draws, VRAM) differ from one paint to the next, so it
     # made this pixel comparison flaky. The renderer is what is compared.

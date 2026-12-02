@@ -214,10 +214,11 @@ def normalize_streaming_state(level: dict, *, deep: bool = True) -> dict:
 
     Only top-level keys of each record (and of a thing's ``properties``) are
     changed, so *deep* False -- a shallow copy of each record -- is enough for
-    a level just serialized for the purpose (``get_level_data`` hands out
-    fresh records), and skips deep-copying the whole world. A level that must
-    stay detached from the live objects afterwards (the base a delta is taken
-    against) needs the deep copy.
+    a level just serialized for the purpose, and skips deep-copying it all. Its
+    records still share nested values (a thing's ``pos``) with the live objects,
+    so whatever is kept from them must be copied off them; a level that must
+    stay detached as a whole (the base a delta is taken against) takes the deep
+    copy.
     """
     out: Dict[str, list] = {"things": [], "brushes": []}
     for t in level.get("things", []) or []:

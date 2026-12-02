@@ -273,9 +273,8 @@ def test_an_effect_from_an_old_map_loads_without_an_emitter():
     assert table.effect_type[0] == 0
 
 
-# MiniWind ships its own maps: Fio's showcase is a test fixture, and cave06
-# is the shipped map with Effects.
-@pytest.mark.parametrize("path", ["tests/fixtures/maps/_SHOWCASE.json", "maps/cave06.json"])
+# MiniWind ships its own maps: cave06 is the shipped map with Effects.
+@pytest.mark.parametrize("path", ["maps/cave06.json"])
 def test_the_shipped_maps_load_with_every_emitter_off(path):
     with open(path, encoding="utf-8") as handle:
         data = json.load(handle)

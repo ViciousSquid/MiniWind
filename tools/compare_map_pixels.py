@@ -13,7 +13,7 @@ identical), and every pixel that differs in the full render must lie where
 removing them changes the image -- so the change is confined to them.
 
     xvfb-run -a python tools/compare_map_pixels.py --base ../fio-base \\
-        --expect _SHOWCASE.json:5b10b49b-...,8c04e483-... --out /tmp/pixels
+        --expect cave06.json:ID,ID --out /tmp/pixels
 
 Each checkout renders in its own process (its own engine), via
 ``--render-one``. Exit status is non-zero when an unexpected pixel differs.

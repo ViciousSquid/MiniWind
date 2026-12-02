@@ -58,6 +58,13 @@ def finite_number(value) -> bool:
 
     ``numbers.Real`` so the NumPy scalars generated levels carry still pass.
     """
+    kind = type(value)
+    if kind is float or kind is int:
+        # What nearly every number in a level is, told without asking the
+        # ``numbers.Real`` ABC (an instance check through ``abc`` a value:
+        # a third of validating a large map). The same answer: neither is a
+        # bool, both are Real.
+        return math.isfinite(value)
     if isinstance(value, bool) or not isinstance(value, numbers.Real):
         return False
     return math.isfinite(value)
@@ -356,7 +363,7 @@ def _validate_record(item, kind, label, partial):
                     or not all(finite_number(v) for v in value[:3])):
                 raise ValueError(f"{label}['{field}'] must be an RGB list")
         record_type = str(item.get('type', '')).lower()
-        if record_type in ('prop', 'model'):
+        if record_type in ('prop', 'prop_physics', 'model'):
             # What a model's collision is built from at Play start, where a
             # wrong type raised half-way into the session and a huge size filled
             # the spatial grid's cells until memory ran out.

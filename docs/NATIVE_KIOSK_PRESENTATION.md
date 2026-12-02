@@ -81,7 +81,7 @@ On exit, the context is made current on the widget before the window is destroye
 ## Measuring it
 
 ```bash
-python tools/bench_kiosk_presentation.py --map maps/_SHOWCASE.json --seconds 30 --repeats 3 --mode Fullscreen --vsync on --json result.json
+python tools/bench_kiosk_presentation.py --map maps/cave06.json --seconds 30 --repeats 3 --mode Fullscreen --vsync on --json result.json
 ```
 
 Each run is a fresh Fio process. Every run uses the same map, window mode and size, the same rendering settings, and the same scripted walking route. Runs alternate widget, native, widget, and so on.

@@ -254,7 +254,7 @@ def pump_until(app, predicate, timeout):
 
 
 #: How long a click may take to reach the application. A hosted macOS runner
-#: draws _SHOWCASE in software, seconds a frame (7 s between the armed report
+#: draws Fio's showcase in software, seconds a frame (7 s between the armed report
 #: and the click's on the runner): the click lands in the window system's
 #: queue while a frame is drawn and is handed over by a later turn of the
 #: event loop -- after a fixed 0.3 s pump had already given up on it.
@@ -339,9 +339,9 @@ def macos_first_window(qt_app):
 
 @pytest.fixture
 def armed(fio_session, qt_app):
-    """_SHOWCASE in Play, the window active, the shotgun equipped and ready."""
-    # Fio's example map, kept in MiniWind as a test fixture.
-    session = fio_session('tests/fixtures/maps/_SHOWCASE.json', size=(800, 450))
+    """A fixture map in Play, the window active, the shotgun equipped and
+    ready. (Fio plays its showcase, which MiniWind does not keep.)"""
+    session = fio_session('tests/fixtures/maps/Simple_Map_Test_Extended.json', size=(800, 450))
     window = session.window
     if platform_name() != 'wayland':
         # Wholly on screen, or a click meant for the Play button lands on the
@@ -373,8 +373,8 @@ def armed(fio_session, qt_app):
     assert window.isActiveWindow(), 'the editor window could not be made active'
 
     session.start_play()
-    # _SHOWCASE opens with a cutscene, which holds all player input: play it
-    # out (about 20 s of game time) as a player would sit through it.
+    # A map may open with a cutscene (Fio's showcase does), which holds all
+    # player input: play it out as a player would sit through it.
     cutscenes = session.logic.cutscene_runtime
     for _ in range(60 * 120):
         if not cutscenes.state:

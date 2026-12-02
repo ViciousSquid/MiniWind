@@ -4,8 +4,8 @@
   "Office_Corridor/editor",
   "Office_Corridor/play02",
   "Office_Corridor/play24",
-  "_SHOWCASE/editor",
-  "_SHOWCASE/play02",
-  "_SHOWCASE/play24"
+  "Simple_Map_Test_Extended/editor",
+  "Simple_Map_Test_Extended/play02",
+  "Simple_Map_Test_Extended/play24"
  ]
 }

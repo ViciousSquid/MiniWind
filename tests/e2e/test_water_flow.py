@@ -10,7 +10,7 @@ pytest.importorskip("PyQt5")
 
 pytestmark = [pytest.mark.qt, pytest.mark.gl, pytest.mark.integration]
 
-MAP = "tests/fixtures/maps/_SHOWCASE.json"   # Fio's showcase, kept as a fixture
+MAP = "tests/fixtures/maps/Simple_Map_Test_Extended.json"   # its pool (tests only)
 
 
 def _water(session):

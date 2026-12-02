@@ -1,11 +1,10 @@
-"""Soak: many Play/Stop sessions on the showcase map.
+"""Soak: many Play/Stop sessions on one of MiniWind's caves.
 
 Every Play builds a session runtime -- a physics world subscribed to the
 change journal, render and entity tables, decal rows for the map's Decal
 entities, the sky resolved from the Primary PlayerStart -- and Stop must
-let all of it go. Fio's ``_SHOWCASE`` is version 5 and carries a sky, a decal,
-physics props and monsters, so it reaches each 3.5.0.1611 change at once
-(MiniWind's fixture copy is the older one: see LEVEL).
+let all of it go. Fio soaks its ``_SHOWCASE`` map, which MiniWind does not
+keep; cave06 has creatures, containers and Effects (see LEVEL).
 
 Across many sessions: the traced heap, live journal subscribers and thread
 count stay flat after warm-up, the sky survives every round trip, and a
@@ -24,9 +23,8 @@ from engine.change_journal import JOURNAL     # noqa: E402
 
 pytestmark = [pytest.mark.qt, pytest.mark.soak, pytest.mark.slow]
 
-# Fio's showcase is a test fixture in MiniWind, not a shipped map -- and the
-# older version-3 one, with no sky of its own: the test gives it one.
-LEVEL = "tests/fixtures/maps/_SHOWCASE.json"
+# A shipped MiniWind cave, with no sky of its own: the test gives it one.
+LEVEL = "maps/cave06.json"
 SKY = "assets/backgrounds/cloudy-sky-panorama.webp"
 
 
@@ -45,10 +43,10 @@ def test_repeated_play_sessions_release_what_they_build(fio_session, qt_app):
         session.window.canonicalize_sky_image_ownership(SKY)
         session.window.mark_as_modified()
     sky = session.window.sky_image_path_from_map()
-    assert sky, "the showcase map is expected to carry a sky panorama"
+    assert sky, "the map is expected to carry a sky panorama"
 
     total = cycles(40, minimum=12)
-    with Soak("play/stop sessions on _SHOWCASE", total, warmup=4) as soak:
+    with Soak("play/stop sessions on cave06", total, warmup=4) as soak:
         for n in range(total):
             session.start_play()
             session.step(20)
