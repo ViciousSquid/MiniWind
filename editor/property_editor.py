@@ -2521,7 +2521,7 @@ class PropertyEditor(QWidget):
         if isinstance(thing, Prop):
             # Never the tab on screen when a page appears: added empty and
             # built, from the Prop's values then, the first time it is shown.
-            # A Prop (MiniWind: a model, solid or not) has no Physics tab: its
+            # A Prop (a model, solid or not) has no Physics tab: its
             # one collision choice is on its Properties tab.
             if isinstance(thing, PROP_Physics):
                 self._add_deferred_tab(

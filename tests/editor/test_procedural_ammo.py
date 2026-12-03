@@ -42,7 +42,7 @@ def _params(**overrides):
 def _props(data, collect_type):
     return [
         thing for thing in data["things"]
-        if thing["type"] == "prop"
+        if thing["type"] == "prop_physics"
         and thing["properties"].get("collect_type") == collect_type
     ]
 
@@ -50,7 +50,7 @@ def _props(data, collect_type):
 def _weapon_props(data):
     return [
         thing for thing in data["things"]
-        if thing["type"] == "prop"
+        if thing["type"] == "prop_physics"
         and thing["properties"].get("collect_type") == "item"
     ]
 

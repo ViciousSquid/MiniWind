@@ -3,7 +3,7 @@
 They exist identically in the editor, editor play mode and the standalone
 player.
 
-A **Prop** (MiniWind) is a model in the world, nothing more: solid or not.
+A **Prop** is a model in the world, nothing more: solid or not.
 Its collision is Off, AABB (a box around the model) or Mesh (the model's own
 triangles, the default) -- and it never moves, is never carried and is never
 collected. **PROP_Physics** is everything else: the thing physics simulates
