@@ -32,6 +32,10 @@ def _look_at_pool(session):
     d = glm.normalize(target - eye)
     view.set_editor_camera(eye, math.degrees(math.atan2(d.z, d.x)),
                            math.degrees(math.asin(d.y)))
+    # MiniWind's water reflects clouds baked on a thread of their own: every
+    # frame compared must find them baked, whatever the machine's speed.
+    from engine import sky_clouds
+    assert sky_clouds.wait(60) is not None
     for _ in range(3):
         session.publish()
         session.paint()
@@ -58,11 +62,17 @@ def test_cheap_water_asks_nothing_of_the_effects(fio_session):
     assert renderer._reflected_effects is None
 
 
-def test_the_reflection_shows_in_the_water(fio_session):
+def test_the_reflection_shows_in_the_water(fio_session, monkeypatch):
     """The water under the orb differs with the reflection on and off; the
     orb itself, and the water far from it, do not."""
+    import time
     session = fio_session(MAP(), size=(240, 200))
     renderer = _look_at_pool(session)
+    # The pool's waves and caustics move with the clock: held still, the two
+    # frames differ only by the reflection (MiniWind's pool is a scene built
+    # in code, whose waves are on).
+    now = time.perf_counter()
+    monkeypatch.setattr(time, 'perf_counter', lambda: now)
 
     def frame():
         session.publish()
@@ -88,7 +98,8 @@ def test_the_reflection_shows_in_the_water(fio_session):
     assert changed.sum() > 40, "no reflection of the orb in the water"
     # Colour, not just brightness: the orb is purple, cyan and magenta.
     patch = with_reflection[water][changed]
-    assert (patch.max(axis=1) - patch.min(axis=1)).mean() > 40
+    assert (patch.max(axis=1) - patch.min(axis=1)).mean() > 40, (
+        (patch.max(axis=1) - patch.min(axis=1)).mean())
 
 
 def test_the_shaders_carry_the_reflection_and_the_solid_cutoff(fio_session):

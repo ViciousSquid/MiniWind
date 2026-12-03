@@ -43,6 +43,10 @@ def test_a_biome_map_repaints_the_ground_and_is_uploaded_once_per_version(contex
     from engine.renderer.core import terrain_gl
     terrain = _terrain(glh._white_texture())
     terrain.set_grass(False)
+    # Lit as MiniWind's maps load (their saved look predates Fio 3.6's Fixed
+    # Lighting, so it is on): a new terrain is lit only by the map's lights,
+    # and this one has none.
+    terrain.set_appearance(fixed_lighting=True)
     plain = _mean(_render(context, terrain))
     held = terrain_draw.gl_for(terrain)
     assert held._biome_tex == 0
