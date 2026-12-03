@@ -14,7 +14,6 @@ It also pins the one intended change: collision and rendering now read the
 renderer draws, so the ground the player stands on is the ground on screen.
 """
 
-import json
 import math
 import os
 import sys
@@ -176,11 +175,8 @@ def test_sculpt_marking_and_a_bounds_prune_match_the_old_loops():
 
 @pytest.fixture(scope="module")
 def terrain():
-    import engine.terrain as T
-    t = T.Terrain()                                 # GL-free since M5
-    with open(os.path.join(ROOT, "maps", "BigWorld_streaming_test.json")) as f:
-        t.from_dict(json.load(f)["terrain_data"])
-    return t
+    from tests.helpers import shipped_world
+    return shipped_world.terrain()                  # GL-free since M5
 
 
 @pytest.mark.parametrize("cx,cz,res", [

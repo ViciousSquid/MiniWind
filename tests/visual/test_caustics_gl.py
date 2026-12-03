@@ -87,8 +87,12 @@ def _carries_caustics(renderer):
 
 @pytest.mark.parametrize("name", ["Forward"])  # Classic: MiniWind ships no HD_High
 def test_no_caustic_water_no_caustic_code_and_the_same_frame(context, name):
+    from engine import sky_clouds
     plain = _world(False)
     fresh = glh.make_renderer(name=name)
+    # MiniWind's water reflects clouds baked on a thread of their own: both
+    # renderers' frames must find them baked, or the first is cloudless.
+    assert sky_clouds.wait(60) is not None
     try:
         before = _frame(context, fresh, plain)
         assert not fresh.shader_loader.caustics and not _carries_caustics(fresh)

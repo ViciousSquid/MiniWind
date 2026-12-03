@@ -425,7 +425,7 @@ def _audit_level(name):
 
 @pytest.mark.parametrize("map_name", [
     "showcase", "monster_arena", "portal_pair", "spawner_room",
-    "BigWorld_streaming_test.json",
+    "miniwind_world.json",              # Fio plays its Big World test map
 ])
 @pytest.mark.parametrize("restore", [False, True], ids=["keep", "restore"])
 def test_no_runtime_cache_outlives_its_session_or_map(map_name, restore):

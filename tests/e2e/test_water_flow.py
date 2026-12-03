@@ -10,7 +10,9 @@ pytest.importorskip("PyQt5")
 
 pytestmark = [pytest.mark.qt, pytest.mark.gl, pytest.mark.integration]
 
-MAP = "tests/fixtures/maps/Simple_Map_Test_Extended.json"   # its pool (tests only)
+from tests.helpers import scenes                                  # noqa: E402
+
+MAP = scenes.pool        # a room with a pool (tests only)
 
 
 def _water(session):
@@ -35,7 +37,7 @@ def _panel(session, brush):
 
 
 def test_water_without_the_property_is_still(fio_session):
-    session = fio_session(MAP, size=(200, 160))
+    session = fio_session(MAP(), size=(200, 160))
     brush = _water(session)
     assert 'water_flow' not in brush
     assert _flow(session, brush) == (0.0, 0.0)
@@ -46,7 +48,7 @@ def test_water_without_the_property_is_still(fio_session):
     ('e', (40.0, 0.0)), ('up', (0.0, 0.0)), (None, (0.0, 0.0))])
 def test_the_direction_reaches_the_table_as_a_velocity(fio_session, direction, velocity):
     from engine.change_journal import touch
-    session = fio_session(MAP, size=(200, 160))
+    session = fio_session(MAP(), size=(200, 160))
     brush = _water(session)
     brush['water_flow'] = direction
     touch(brush)
@@ -56,7 +58,7 @@ def test_the_direction_reaches_the_table_as_a_velocity(fio_session, direction, v
 def test_the_speed_scales_it_within_the_slider_range(fio_session):
     from engine.change_journal import touch
     from engine.constants import WATER_FLOW_SPEED_MAX, WATER_FLOW_SPEED_MIN
-    session = fio_session(MAP, size=(200, 160))
+    session = fio_session(MAP(), size=(200, 160))
     brush = _water(session)
     brush['water_flow'] = 'E'
     for authored, published in ((100.0, 100.0), (1e6, WATER_FLOW_SPEED_MAX),
@@ -67,7 +69,7 @@ def test_the_speed_scales_it_within_the_slider_range(fio_session):
 
 
 def test_the_checkbox_shows_the_controls_and_unticking_restores_the_brush(fio_session):
-    session = fio_session(MAP, size=(200, 160))
+    session = fio_session(MAP(), size=(200, 160))
     brush = _water(session)
     before = copy.deepcopy(brush)
     tick, combo, speed = _panel(session, brush)
@@ -95,7 +97,7 @@ def test_the_checkbox_shows_the_controls_and_unticking_restores_the_brush(fio_se
 
 
 def test_a_flowing_brush_opens_with_its_flow(fio_session):
-    session = fio_session(MAP, size=(200, 160))
+    session = fio_session(MAP(), size=(200, 160))
     brush = _water(session)
     brush['water_flow'], brush['water_flow_speed'] = 'E', 75.0
     tick, combo, speed = _panel(session, brush)
@@ -104,7 +106,7 @@ def test_a_flowing_brush_opens_with_its_flow(fio_session):
 
 
 def test_no_shader_clears_the_flow(fio_session):
-    session = fio_session(MAP, size=(200, 160))
+    session = fio_session(MAP(), size=(200, 160))
     brush = _water(session)
     brush['water_flow'], brush['water_flow_speed'] = 'N', 60.0
     window = session.window

@@ -8,7 +8,9 @@ pytest.importorskip("PyQt5")
 
 pytestmark = [pytest.mark.qt, pytest.mark.gl, pytest.mark.integration]
 
-MAP = "tests/fixtures/maps/Simple_Map_Test_Extended.json"   # its pool (tests only)
+from tests.helpers import scenes                                  # noqa: E402
+
+MAP = scenes.pool        # a room with a pool (tests only)
 
 
 def _water(session):
@@ -22,7 +24,7 @@ def _slot(session, brush):
 
 
 def test_a_map_without_the_property_gets_the_broad_waves(fio_session):
-    session = fio_session(MAP, size=(200, 160))
+    session = fio_session(MAP(), size=(200, 160))
     brush = _water(session)
     assert 'water_wave_spread' not in brush
     session.publish()
@@ -32,7 +34,7 @@ def test_a_map_without_the_property_gets_the_broad_waves(fio_session):
 
 def test_the_property_reaches_the_table_clamped(fio_session):
     from engine.change_journal import touch
-    session = fio_session(MAP, size=(200, 160))
+    session = fio_session(MAP(), size=(200, 160))
     brush = _water(session)
     for authored, published in ((0.0, 0.0), (0.35, 0.35), (7.0, 1.0), (-2.0, 0.0)):
         brush['water_wave_spread'] = authored
@@ -44,7 +46,7 @@ def test_the_property_reaches_the_table_clamped(fio_session):
 
 
 def test_the_slider_is_in_the_water_properties_and_writes_the_brush(fio_session):
-    session = fio_session(MAP, size=(200, 160))
+    session = fio_session(MAP(), size=(200, 160))
     window, brush = session.window, _water(session)
     window.set_selected_objects([brush])
     session.app.processEvents()
@@ -62,18 +64,16 @@ def test_the_two_ends_look_different(fio_session):
     import glm
     import math
     from engine.change_journal import touch
-    session = fio_session(MAP, size=(240, 200))
+    session = fio_session(MAP(), size=(240, 200))
     view = session.view
     if view.renderer is None or not view.renderer.ready:
         pytest.skip("no OpenGL context")
     view.sysmon.set_active(False)
-    eye, target = glm.vec3(-192.0, 180.0, 560.0), glm.vec3(-192.0, -80.0, 330.0)
+    eye, target = glm.vec3(0.0, 330.0, -470.0), glm.vec3(0.0, 20.0, 80.0)
     d = glm.normalize(target - eye)
     view.set_editor_camera(eye, math.degrees(math.atan2(d.z, d.x)),
                            math.degrees(math.asin(d.y)))
     brush = _water(session)
-    # The map's own swell is low (0.07): raise it so the spacing shows.
-    brush['water_wave_height'] = 0.5
 
     def frame(spread):
         brush['water_wave_spread'] = spread

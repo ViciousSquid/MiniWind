@@ -15,7 +15,7 @@ both paths, so before/after differences are the uploads' own.  Point
 measure it with this same script::
 
     LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a python tools/profile_uniform_uploads.py \\
-        --tree ../fio-before --frames 300 tests/fixtures/maps/Simple_Map_Test_Extended.json
+        --tree ../fio-before --frames 300 maps/cave06.json
 
 Reports, per map and pass: uploads per frame, us per frame, us per upload.
 """
@@ -32,7 +32,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("maps", nargs="*", default=["tests/fixtures/maps/Simple_Map_Test_Extended.json"])
+    parser.add_argument("maps", nargs="*", default=["maps/cave06.json"])
     parser.add_argument("--tree", default=os.path.dirname(HERE),
                         help="checkout to measure (default: this one)")
     parser.add_argument("--frames", type=int, default=300)

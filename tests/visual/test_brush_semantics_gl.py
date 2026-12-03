@@ -11,8 +11,8 @@ record, for the cases Stage 0 found broken:
 * converting a box to convex keeps every face's mapping;
 * a brush textured only on its planes is drawn by the textured pass;
 * Natural and brush-wide tiling apply to angled faces;
-* a legacy brush (per-tag copies beside the planes, as ``_SHOWCASE``
-  carries) draws by the precedence rule;
+* a legacy brush (per-tag UV copies beside the planes, as version-3 maps
+  carry) draws by its migrated record;
 * saving and reloading draws the same triangles with the same UV state.
 
 So "the inspector's edit renders" is a statement about GPU state, not about
@@ -20,7 +20,6 @@ a helper's reading of the dicts.
 """
 
 import copy
-import os
 import json
 
 import numpy as np
@@ -300,9 +299,10 @@ def test_natural_and_tiling_apply_to_angled_faces(renderer, context):
 def test_a_legacy_brush_draws_its_migrated_record(renderer, context):
     """Exercise the version-3 migration and its actual GL draw path.
 
-    The fixture maps are version 5 and already store their face materials
-    on the planes. Recreate the two former legacy conditions (Fio reads two
-    of its showcase's brushes; MiniWind does not keep that map) by
+    Maps saved now store their face materials on the planes. Recreate the
+    two former legacy conditions on the two ramps of the angled-brush scene
+    (Fio reads them from its Angled_Brush_Test map; MiniWind does not ship
+    it, and builds it in tests.helpers.scenes) by
     moving their canonical UV scales back to per-tag dictionaries and
     leaving the plane scale at 1.0. EditorState must migrate those authored
     values back onto the planes before rendering; an unmigrated brush sent
@@ -310,12 +310,11 @@ def test_a_legacy_brush_draws_its_migrated_record(renderer, context):
     """
     from editor.editor_state import EditorState
     from engine import brush_geometry as bg
-    from tests.helpers.paths import REPO_ROOT
+    from tests.helpers import scenes
     names = _recording(renderer)
-    showcase = {b['id']: b for b in bs.shipped_maps(os.path.join(REPO_ROOT, 'tests', 'fixtures'))['Angled_Brush_Test.json']}
+    showcase = {b['id']: b for b in scenes.angled_brushes()}
     raw = []
-    for number, bid in enumerate(('37d98a48-0f7d-46a5-88cb-9cb28dca42aa',
-                                  '61303a75-94a4-41bc-8e67-26c79a2b7cfa')):
+    for number, bid in enumerate(scenes.ANGLED_RAMPS):
         # Start from the current canonical version-5 geometry, then author
         # one deliberate pre-version-5 UV-scale duplicate. This keeps the GL
         # migration test independent of whether a shipped map still carries
@@ -362,7 +361,7 @@ def test_save_and_reload_draw_the_same_geometry_and_uvs(renderer, context):
     from editor.editor_state import EditorState
     from engine import brush_faces as bf
     from engine import brush_geometry as bg
-    from tests.helpers.paths import REPO_ROOT
+    from tests.helpers import scenes
     from tests.helpers.worlds import box_brush
     from tests.helpers.draw_oracle import DrawCapture, convex_programs
     names = _recording(renderer)
@@ -372,8 +371,7 @@ def test_save_and_reload_draw_the_same_geometry_and_uvs(renderer, context):
     ft.set_transform(edited, _cut_key(edited), natural=True)
     box = box_brush("box", (300, 40, 0), (64, 64, 64), textures={'top': 'Dev/128.jpg'},
                     uv_shift={'top': [0.5, 0.0]})
-    showcase = [b for b in bs.shipped_maps(os.path.join(REPO_ROOT, 'tests', 'fixtures'))['Angled_Brush_Test.json']
-                if bs.encoding(b) == 'convex']
+    showcase = [b for b in scenes.angled_brushes() if bs.encoding(b) == 'convex']
     state = EditorState()
     state.load_from_data({'brushes': [edited, box] + showcase, 'things': []},
                          stream_editor=False, save_undo=False)
@@ -434,8 +432,9 @@ def _expected_by_texture(renderer, brushes):
 
 
 def test_the_angled_brush_test_map_through_load_edit_save_and_reload(renderer, context):
-    """``maps/Angled_Brush_Test.json`` -- ramps, wedges and a rotated brush
-    with legacy per-tag copies -- as the editor loads it: every angled face
+    """The angled-brush scene (Fio's ``maps/Angled_Brush_Test.json``, built
+    in tests.helpers.scenes) -- ramps, a wedge and a rotated brush -- saved
+    and loaded by the editor: every angled face
     draws its one record; Surface Inspector edits to a tagged and a cut face
     of each brush reach the GPU and nothing else moves; and the saved,
     reloaded map draws the same triangles with the same UV state."""
@@ -444,10 +443,9 @@ def test_the_angled_brush_test_map_through_load_edit_save_and_reload(renderer, c
     from engine import brush_faces as bf
     from tests.helpers.draw_oracle import (DrawCapture, _triangles_of_capture,
                                            convex_programs)
-    from tests.helpers.paths import repo_path
+    from tests.helpers import scenes
     names = _recording(renderer)
-    with open(repo_path('tests', 'fixtures', 'maps', 'Angled_Brush_Test.json')) as handle:
-        data = json.load(handle)
+    data = scenes.saved({'brushes': scenes.angled_brushes(), 'things': []})
     state = EditorState()
     state.load_from_data({'brushes': data['brushes'], 'things': []},
                          stream_editor=False, save_undo=False)

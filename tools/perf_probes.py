@@ -38,9 +38,12 @@ def _qt():
     return QApplication.instance() or QApplication([])
 
 
-#: Where a probe's map may be: the tree's shipped maps, then the Fio example
-#: maps a game built on Fio keeps only as test fixtures (MiniWind).
-MAP_FOLDERS = ('maps', os.path.join('tests', 'fixtures', 'maps'))
+#: Where a probe's map may be: the tree's shipped maps.
+MAP_FOLDERS = ('maps',)
+
+#: The static probes' maps, by label: MiniWind's world (big) and a cave
+#: (simple). Fio probes its Big World test map and Simple_Map_Test_Extended.
+STATIC_MAPS = (('big', 'miniwind_world.json'), ('simple', 'cave06.json'))
 
 
 def _map_path(name):
@@ -53,11 +56,24 @@ def _map_path(name):
 
 
 def _maps(name):
+    """The brushes of map *name* as the loader holds them: the convex brushes
+    of a map before version 5 re-expressed in their own frame (when the tree
+    has local frames)."""
     path = _map_path(name)
     if path is None:
         raise FileNotFoundError('%s is in none of %s' % (name, ', '.join(MAP_FOLDERS)))
     with open(path) as handle:
-        return json.load(handle)['brushes']
+        data = json.load(handle)
+    brushes = data['brushes']
+    if int(data.get('version') or 0) < 5:
+        try:
+            from engine.brush_placement import localise_legacy
+        except ImportError:
+            localise_legacy = None         # a tree from before local frames
+        for brush in brushes:
+            if localise_legacy is not None and 'geometry' in brush:
+                localise_legacy(brush)
+    return brushes
 
 
 def _copy(brushes):
@@ -181,14 +197,10 @@ def probe_movers(out, ticks=300):
 def probe_aabb(out, batches=200, per=2000):
     from engine import brush_geometry as bg
     from engine.constants import brush_aabb_bounds
-    angled = _copy(_maps('Angled_Brush_Test.json'))
+    angled = _copy(_maps('miniwind_world.json'))
     box = {'pos': [1.0, 2.0, 3.0], 'size': [64.0, 64.0, 64.0], 'name': 'b',
            'textures': {}, 'color': [1, 1, 1]}
     cut = next(b for b in angled if 'geometry' in b)
-    if hasattr(bg, 'local_convex'):
-        # Stage 2d stores local planes: hand it the brush as its loader would.
-        from engine import brush_placement as bp
-        bp.localise_legacy(cut)
     bg.get_convex(cut)
     brush_aabb_bounds(box)
     brush_aabb_bounds(cut)
@@ -221,16 +233,8 @@ def probe_static(out, reps=15):
     from engine.spatial_grid import SpatialGrid
     from engine.render_table import RenderTable
     from plugins.bigworld.manager import BigWorldManager
-    for label, name in (('big', 'BigWorld_streaming_test.json'), ('simple', 'Simple_Map_Test_Extended.json')):
+    for label, name in STATIC_MAPS:
         raw = _copy(_maps(name))
-        if any('geometry' in b for b in raw):
-            try:
-                from engine import brush_placement as bp
-                for b in raw:
-                    if 'geometry' in b and hasattr(bp, 'localise_legacy'):
-                        bp.localise_legacy(b)
-            except ImportError:
-                pass
         RenderTable().sync(raw, 1)
         SpatialGrid().populate(raw)
         for key, fn in (('rt_sync', lambda: RenderTable().sync(raw, 1)),
@@ -252,15 +256,8 @@ def probe_static(out, reps=15):
 def probe_ai(out, batches=60):
     import numpy as np
     from engine.spatial_grid import SpatialGrid
-    for label, name in (('big', 'BigWorld_streaming_test.json'), ('simple', 'Simple_Map_Test_Extended.json')):
+    for label, name in STATIC_MAPS:
         raw = _copy(_maps(name))
-        try:
-            from engine import brush_placement as bp
-            for b in raw:
-                if 'geometry' in b and hasattr(bp, 'localise_legacy'):
-                    bp.localise_legacy(b)
-        except ImportError:
-            pass
         grid = SpatialGrid()
         grid.populate(raw)
         xs = [b['pos'][0] for b in raw]
@@ -393,19 +390,12 @@ def probe_frames(out, frames=150):
     from engine.renderer.forward import ForwardRenderer
     keep = passes._context(640, 360)
     source = _runtime_source()
-    for label, name in (('big', 'BigWorld_streaming_test.json'), ('simple', 'Simple_Map_Test_Extended.json')):
+    for label, name in STATIC_MAPS:
         renderer = ForwardRenderer(None)
         renderer.shadows_enabled = False
         renderer.set_grid(4096, 64)
         renderer.set_sprite_textures({})
         brushes = _copy(_maps(name))
-        try:
-            from engine import brush_placement as bp
-            for b in brushes:
-                if 'geometry' in b and hasattr(bp, 'localise_legacy'):
-                    bp.localise_legacy(b)
-        except ImportError:
-            pass
         table = RenderTable()
         table.begin_frame(brushes, epoch=1)
         etable = EntityTable()
@@ -457,11 +447,12 @@ def probe_frames(out, frames=150):
 # Representative gameplay: the real editor host (GL)
 # ---------------------------------------------------------------------------
 
-#: A map the tree does not have is skipped (MonsterTest in MiniWind; the
-#: game's own world and a cave in Fio), so one probe serves both.
+#: A map the tree does not have is skipped (Fio's stock maps in MiniWind;
+#: the game's own world and caves in Fio), so one probe serves both.
 GAMEPLAY_MAPS = (('simple', 'Simple_Map_Test_Extended.json'), ('monster', 'MonsterTest.json'),
                  ('big', 'BigWorld_streaming_test.json'), ('office', 'Office_Corridor.json'),
-                 ('world', 'miniwind_world.json'), ('cave', 'cave01.json'))
+                 ('world', 'miniwind_world.json'), ('cave', 'cave01.json'),
+                 ('effects', 'cave06.json'))
 
 
 def probe_gameplay(out, frames=240):

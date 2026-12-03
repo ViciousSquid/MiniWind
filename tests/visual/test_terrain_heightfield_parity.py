@@ -22,7 +22,6 @@ the iz-only variation, LOD-dependent colour) are part of what must match.
 """
 
 import ctypes
-import json
 import os
 
 import numpy as np
@@ -59,10 +58,10 @@ def context():
 
 
 def map_terrain():
-    from engine.terrain import Terrain
-    t = Terrain()
-    with open(os.path.join(ROOT, "maps", "BigWorld_streaming_test.json")) as f:
-        t.from_dict(json.load(f)["terrain_data"])
+    # A sculpted terrain built in code (Fio reads its Big World test map's;
+    # MiniWind keeps no Fio map).
+    from tests.helpers import scenes
+    t = scenes.sculpted_terrain()
     # The ground's surface is under test: the strata walls at the terrain's
     # edge are not in the frozen reference meshes (tests/visual/
     # test_terrain_strata.py covers them).

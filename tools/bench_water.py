@@ -94,13 +94,10 @@ def _pool_world():
 
 
 def _map_path(name):
-    """*name* among the shipped maps, or among the Fio example maps a game
-    built on Fio keeps only as test fixtures (MiniWind); None if neither."""
-    for folder in ('maps', os.path.join('tests', 'fixtures', 'maps')):
-        path = os.path.join(ROOT, folder, name)
-        if os.path.exists(path):
-            return path
-    return None
+    """*name* among the shipped maps; None if it is not one (Fio's DevTest
+    and MonsterTest in MiniWind)."""
+    path = os.path.join(ROOT, 'maps', name)
+    return path if os.path.exists(path) else None
 
 
 def _map_world(name):

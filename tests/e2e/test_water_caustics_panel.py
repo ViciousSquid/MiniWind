@@ -10,7 +10,9 @@ pytest.importorskip("PyQt5")
 
 pytestmark = [pytest.mark.qt, pytest.mark.gl, pytest.mark.integration]
 
-MAP = "tests/fixtures/maps/Simple_Map_Test_Extended.json"   # its pool (tests only)
+from tests.helpers import scenes                                  # noqa: E402
+
+MAP = scenes.pool        # a room with a pool (tests only)
 
 
 CAUSTIC_KEYS = ('water_caustics', 'caustic_reach', 'caustic_strength')
@@ -46,7 +48,7 @@ def _modes(session):
 
 def test_the_choices_and_off_restores_the_brush(fio_session):
     from engine import water_caustics
-    session = fio_session(MAP, size=(200, 160))
+    session = fio_session(MAP(), size=(200, 160))
     brush = _water(session)
     before = copy.deepcopy(brush)
     combo = _combo(session, brush)
@@ -68,7 +70,7 @@ def test_the_choices_and_off_restores_the_brush(fio_session):
 
 
 def test_the_panel_shows_the_maps_own_caustics(fio_session):
-    session = fio_session(MAP, size=(200, 160))
+    session = fio_session(MAP(), size=(200, 160))
     brush = _water(session, authored=True)
     assert brush['water_caustics'] == 'top'
     assert _combo(session, brush).currentText() == 'Top'
@@ -81,7 +83,7 @@ def test_the_panel_shows_the_maps_own_caustics(fio_session):
 
 
 def test_the_panel_shows_the_brushes_choice(fio_session):
-    session = fio_session(MAP, size=(200, 160))
+    session = fio_session(MAP(), size=(200, 160))
     brush = _water(session)
     brush['water_caustics'] = 'side'
     assert _combo(session, brush).currentText() == 'Side'
@@ -95,7 +97,7 @@ def _reach(session, brush):
 
 
 def test_the_reach_slider_runs_16_to_4096_and_shows_only_with_caustics_on(fio_session):
-    session = fio_session(MAP, size=(200, 160))
+    session = fio_session(MAP(), size=(200, 160))
     brush = _water(session)
     combo, slider = _combo(session, brush), _reach(session, brush)
     assert (slider.minimum(), slider.maximum()) == (16, 4096)
@@ -120,7 +122,7 @@ def test_the_reach_reads_back_and_out_of_range_is_held_in_it(fio_session):
     assert reach_of({'caustic_reach': 1e9}) == 4096.0
     assert reach_of({'caustic_reach': 2}) == 16.0
     assert reach_of({'caustic_reach': 'far'}) == 384.0
-    session = fio_session(MAP, size=(200, 160))
+    session = fio_session(MAP(), size=(200, 160))
     brush = _water(session)
     brush.update(water_caustics='both', caustic_reach=900.0)
     slider = _reach(session, brush)
@@ -132,7 +134,7 @@ def test_the_strength_slider_runs_0_to_8_and_shows_only_with_caustics_on(fio_ses
     assert strength_of({'caustic_strength': 20}) == 8.0
     assert strength_of({'caustic_strength': -1}) == 0.0
     assert strength_of({}) == 1.0
-    session = fio_session(MAP, size=(200, 160))
+    session = fio_session(MAP(), size=(200, 160))
     brush = _water(session)
     combo = _combo(session, brush)
     strength = session.window.property_editor._widgets['water_caustic_strength_slider']

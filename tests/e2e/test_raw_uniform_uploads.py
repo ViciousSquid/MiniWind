@@ -4,8 +4,8 @@
 ``glUniformMatrix4fv`` / ``glUniformMatrix3fv`` / ``glUniform3fv`` in the
 brush passes' per-row loops (6.3 -> 0.9 us a call).  These tests hold it to
 two things: the values GL ends up holding are exactly the wrappers', and a
-real frame of a fixture map (``tests/fixtures/maps/Simple_Map_Test_Extended.json``,
-one of its lights made to cast shadows)
+real frame of a level built in code (``tests.helpers.scenes.pool``, its
+light casting shadows)
 -- lit, textured, glow, water, glass and fog brushes -- sends none of
 those rows through the wrappers any more, and draws the same pixels either way.
 """
@@ -192,25 +192,16 @@ def test_an_unresolvable_entry_point_is_never_called(monkeypatch):
     assert len(wrapped) == 1
 
 
-MAP = "tests/fixtures/maps/Simple_Map_Test_Extended.json"
-
-
 def shadowed_level():
-    """The map, with its light nearest the PlayerStart casting shadows, so a
-    frame has a shadow pass (Fio's showcase, which MiniWind does not keep,
-    has a shadowed light of its own; this map's lights cast none)."""
-    import json
-    with open(MAP, encoding="utf-8") as handle:
-        level = json.load(handle)
-    start = next(t["pos"] for t in level["things"] if t["type"] == "playerstart")
-    lights = [t for t in level["things"] if t["type"] == "light"]
-    nearest = min(lights, key=lambda t: sum((a - b) ** 2 for a, b in zip(t["pos"], start)))
-    nearest["properties"]["casts_shadows"] = True
-    return level
+    """A room with lit, textured, water, glass and fog brushes and a light
+    that casts shadows, so a frame has a shadow pass (Fio reads its showcase
+    map here; MiniWind keeps no Fio map)."""
+    from tests.helpers import scenes
+    return scenes.pool()
 
 
 # The child runs main.py's own start-up decision (it imports main before
-# OpenGL), plays 20 ticks of a fixture map on a stepped clock, and paints one
+# OpenGL), plays 20 ticks of the pool level on a stepped clock, and paints one
 # frame: reports which path the uploads took and saves the pixels.
 _CHILD = r"""
 import json, os, random, sys, time, types

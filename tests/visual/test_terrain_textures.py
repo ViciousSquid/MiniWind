@@ -11,7 +11,6 @@ With ``use_textures`` on, the terrain went darker and still looked untextured:
 These tests pin the fix against the real textures in assets/textures/terrain.
 """
 
-import json
 import os
 
 import numpy as np
@@ -34,10 +33,10 @@ def context():
 
 
 def map_terrain(textured):
-    from engine.terrain import Terrain
-    t = Terrain()
-    with open(os.path.join(ROOT, "maps", "BigWorld_streaming_test.json")) as f:
-        t.from_dict(json.load(f)["terrain_data"])
+    # A sculpted terrain built in code (Fio reads its Big World test map's;
+    # MiniWind keeps no Fio map).
+    from tests.helpers import scenes
+    t = scenes.sculpted_terrain()
     t.use_textures = textured
     return t
 

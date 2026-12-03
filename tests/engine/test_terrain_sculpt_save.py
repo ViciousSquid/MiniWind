@@ -106,9 +106,11 @@ def test_a_legacy_map_loads_to_the_same_sculpt_and_heights():
     assert _bits(_reloaded(again).sculpt_offsets) == _bits(terrain.sculpt_offsets)
 
 
-def test_the_shipped_legacy_map_survives_a_save_in_the_new_format():
-    with open(os.path.join(ROOT, "maps", "BigWorld_streaming_test.json")) as f:
-        saved = json.load(f)["terrain_data"]
+def test_a_legacy_map_survives_a_save_in_the_new_format():
+    # Fio reads its Big World test map, saved with legacy sculpt triples;
+    # MiniWind keeps no Fio map, and builds one such terrain in code.
+    from tests.helpers import scenes
+    saved = scenes.sculpted_terrain_data()
     assert "sculpt_offsets" in saved
     legacy = _reloaded(saved)
     assert len(legacy.sculpt_offsets) == len(saved["sculpt_offsets"])

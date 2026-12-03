@@ -8,7 +8,7 @@ name: Play - left click fires (native input, every platform)
 # control test turns Play's mouse grab off and must see that bug come back,
 # so every platform shows the test really exercises it.
 #
-# MiniWind runs Fio's test (on Simple_Map_Test_Extended, a test fixture) and its
+# MiniWind runs Fio's test (on a level built in code, tests/helpers/scenes.py) and its
 # own (tests/miniwind/test_play_click_native.py): the same three checks on
 # MiniWind's Play -- its world, its game, a new character -- where a left
 # click is an attack.

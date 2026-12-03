@@ -32,17 +32,32 @@ SIZE = (320, 180)
 #: map -> (editor camera (x, y, z, yaw, pitch) or None for "above the
 #: PlayerStart / the brushes", play ticks at which a frame is taken).
 MAPS = {
-    # MiniWind keeps only these of Fio's stock maps, as test fixtures
-    # (tests/fixtures/maps); its Classic renderer draws its own game sky and
-    # sprites, so the stored set is MiniWind's, recorded with this script's
-    # --update (Fio's other stock maps are not shipped).
-    "Office_Corridor": (None, (2, 24)),
-    # Over its pool (water with caustics); Play: glass, fog, monsters, a prop.
-    "Simple_Map_Test_Extended": ((-192.0, 180.0, 560.0, -90.0, -48.5), (2, 24)),
+    # MiniWind ships none of Fio's stock maps; its Classic renderer draws
+    # its own game sky and sprites, so the stored set is MiniWind's, recorded
+    # with tools/classic_golden.py --update: two of its caves (maps/) and,
+    # for water with caustics, the pool built in tests.helpers.scenes.
+    "cave01": (None, (2, 24)),
+    # Its effects and pickups.
+    "cave06": (None, (2, 24)),
+    # Over the pool (water with caustics); Play: glass, fog, a monster, a prop.
+    "pool": ((0.0, 330.0, 600.0, -90.0, -27.0), (2, 24)),
 }
 
-#: Where a map in :data:`MAPS` is read from.
-MAP_DIR = "tests/fixtures/maps"
+#: The maps of :data:`MAPS` built in code: name -> tests.helpers.scenes builder.
+SCENES = {"pool": "pool"}
+
+#: Where any other map in :data:`MAPS` is read from.
+MAP_DIR = "maps"
+
+
+def level(name):
+    """What ``FioTestSession`` opens for map *name*: the level data of a
+    scene built in code, or the path of a map file."""
+    if name in SCENES:
+        from tests.helpers import scenes
+        return getattr(scenes, SCENES[name])()
+    return "%s/%s.json" % (MAP_DIR, name)
+
 
 GOLDEN_DIR = os.path.join(REPO_ROOT, "tests", "visual", "golden")
 
@@ -113,7 +128,7 @@ def capture_frames(app, names=None, size=SIZE):
             with open(settings, "w") as out:
                 parser.write(out)
             settings_isolation.use(settings)
-            session = FioTestSession(app, "%s/%s.json" % (MAP_DIR, name), size=size)
+            session = FioTestSession(app, level(name), size=size)
             try:
                 view = session.view
                 view.sysmon.set_active(False)

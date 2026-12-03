@@ -1,4 +1,5 @@
-"""Rotate and carry state across a real Play session (Reel_To_Reel_Test).
+"""Rotate and carry state across a real Play session (Fio's Reel_To_Reel_Test,
+built in code by :func:`tests.helpers.scenes.reel_to_reel`).
 
 Three things the session got wrong:
 
@@ -19,10 +20,11 @@ import pytest
 pytest.importorskip("PyQt5")
 
 from engine.prop_runtime import _forward            # noqa: E402
+from tests.helpers import scenes                      # noqa: E402
 
 pytestmark = [pytest.mark.qt, pytest.mark.integration]
 
-MAP = "tests/fixtures/maps/Reel_To_Reel_Test.json"
+MAP = scenes.reel_to_reel
 
 
 def _things(session):
@@ -34,7 +36,7 @@ def _turned(angle_before, angle_after):
 
 
 def test_a_model_keeps_turning_while_the_player_is_dead(fio_session):
-    session = fio_session(MAP)
+    session = fio_session(MAP())
     reel = _things(session)["Wide_Reel_Supply"]         # continuous, from the start
     session.start_play()
     session.step(30)
@@ -56,7 +58,7 @@ def test_a_model_keeps_turning_while_the_player_is_dead(fio_session):
 
 
 def test_a_loaded_save_puts_a_turned_model_back_as_it_was_saved(fio_session, tmp_path):
-    session = fio_session(MAP)
+    session = fio_session(MAP())
     valve = _things(session)["Tall_Reel_Supply"]
     valve.properties.update(rotate_mode="turn", rotate_angle=90.0, rotate_speed=90.0,
                             rotate_autostart=False)
@@ -94,7 +96,7 @@ def test_a_loaded_save_puts_a_turned_model_back_as_it_was_saved(fio_session, tmp
 
 
 def test_a_carried_model_is_placed_and_faced_as_authored_after_stop(fio_session):
-    session = fio_session(MAP)
+    session = fio_session(MAP())
     session.window.config.set("Settings", "restore_world_on_stop", "False")
     assert not session.window._restores_world_on_stop()
     carried = _things(session)["Tall_Reel_Takeup"]

@@ -16,7 +16,10 @@ pytest.importorskip("PyQt5")
 
 pytestmark = [pytest.mark.qt, pytest.mark.gl, pytest.mark.integration]
 
-MAP = "tests/fixtures/maps/Simple_Map_Test_Extended.json"   # Fio's example map (tests only)
+from tests.helpers import scenes                                  # noqa: E402
+
+#: Fio reads its Simple_Map_Test_Extended map here; MiniWind keeps no Fio map.
+MAP = scenes.showcase
 
 
 def _human(session):
@@ -64,7 +67,7 @@ def _centres(combat):
 
 
 def test_blood_lands_behind_the_actor_away_from_the_shooter(fio_session):
-    session = fio_session(MAP, size=(200, 160))
+    session = fio_session(MAP(), size=(200, 160))
     combat, centre, direction = _shoot(session, "gun2", level=1)
     points, params, _ = _centres(combat)
     assert len(points) == combat.BLOOD_HEAVY[0]
@@ -75,7 +78,7 @@ def test_blood_lands_behind_the_actor_away_from_the_shooter(fio_session):
 
 
 def test_the_pistol_throws_little_and_the_shotgun_a_lot(fio_session):
-    session = fio_session(MAP, size=(200, 160))
+    session = fio_session(MAP(), size=(200, 160))
     combat, _, _ = _shoot(session, "gun1", level=1)
     light = _centres(combat)[2]
     session.stop_play()
@@ -89,7 +92,7 @@ def test_the_pistol_throws_little_and_the_shotgun_a_lot(fio_session):
 
 
 def test_gore_off_throws_and_traces_nothing(fio_session):
-    session = fio_session(MAP, size=(200, 160))
+    session = fio_session(MAP(), size=(200, 160))
     combat, _, _ = _shoot(session, "gun2", level=0, shots=3)
     assert combat.blood.count == 0
     with session.render_state() as frame:
@@ -97,7 +100,7 @@ def test_gore_off_throws_and_traces_nothing(fio_session):
 
 
 def test_the_levels_escalate_and_turning_gore_off_clears_it(fio_session):
-    session = fio_session(MAP, size=(200, 160))
+    session = fio_session(MAP(), size=(200, 160))
     counts = []
     for level in (1, 2, 3):
         combat, _, _ = _shoot(session, "gun2", level=level)
@@ -110,7 +113,7 @@ def test_the_levels_escalate_and_turning_gore_off_clears_it(fio_session):
 
 
 def test_decals_vary_in_size_shape_and_kind(fio_session):
-    session = fio_session(MAP, size=(200, 160))
+    session = fio_session(MAP(), size=(200, 160))
     combat, _, _ = _shoot(session, "gun2", level=3, shots=3)
     _, params, models = _centres(combat)
     widths = np.linalg.norm(models[:, 0:3], axis=1)
@@ -124,7 +127,7 @@ def test_decals_vary_in_size_shape_and_kind(fio_session):
 
 
 def test_a_new_session_starts_clean(fio_session):
-    session = fio_session(MAP, size=(200, 160))
+    session = fio_session(MAP(), size=(200, 160))
     combat, _, _ = _shoot(session, "gun2", level=2)
     assert len(_centres(combat)[0])
     session.stop_play()
@@ -135,7 +138,7 @@ def test_a_new_session_starts_clean(fio_session):
 def test_one_decal_paints_the_wall_the_floor_and_the_corner_between(fio_session):
     import glm
     from engine.decal_table import WALL
-    session = fio_session("tests/fixtures/maps/Office_Corridor.json", size=(320, 240))
+    session = fio_session(scenes.simple_room(), size=(320, 240))
     view = session.view
     if view.renderer is None or not view.renderer.ready:
         pytest.skip("no OpenGL context")
@@ -199,7 +202,7 @@ def test_the_gore_setting_reads_levels_and_old_on_off_values():
 
 def test_a_hit_puts_blood_on_the_actors_sprite(fio_session):
     """Wounds: steps on the entity, published as the sprite_wound column."""
-    session = fio_session(MAP, size=(200, 160))
+    session = fio_session(MAP(), size=(200, 160))
     combat, _, _ = _shoot(session, 'gun1', 1)
     monster = _human(session)
     light, heavy = combat.WOUND_PER_HIT[1]
@@ -215,7 +218,7 @@ def test_a_hit_puts_blood_on_the_actors_sprite(fio_session):
 
 
 def test_wounds_stop_at_the_most_there_is_and_gore_off_leaves_none(fio_session):
-    session = fio_session(MAP, size=(200, 160))
+    session = fio_session(MAP(), size=(200, 160))
     combat, _, _ = _shoot(session, 'gun2', 3, shots=3)
     assert _human(session).properties['_wounds'] == combat.WOUND_STEPS
     session.stop_play()

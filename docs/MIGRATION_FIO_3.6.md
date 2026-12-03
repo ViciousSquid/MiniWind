@@ -86,10 +86,10 @@ Fio's own words are in its commit log; the large items:
 |---|---|
 | HD_High: its renderer, environment, sky openness (`hd_high/openness.py`) and every HD_High test | Not shipped, as before: Classic is the only renderer. Fio's new tests that compare both renderers run Classic alone. `r_renderer` no longer turns `[Kiosk] native_surface` on and off with HD_High, and *Settings* has no renderer box to drive it (`test_native_surface_follows_renderer.py` not taken). |
 | The Android player, Tidy, demo maps, `before-after-hardware.yml`, `editor-screenshots.yml`, `tools/frames_dump.py` (HD_High frames) | Not shipped, as before. |
-| `tools/trace_play.py` traces Fio's stock maps and `monster_angle` | Traces `Office_Corridor` and `Simple_Map_Test_Extended` (fixtures), Big World's test map and `cave01`, and `sprite_spin` (MiniWind's entity table has no `monster_angle`: its actors are single-facing). |
-| `tools/verify_identical.py` draws Classic and HD_High from `maps/` | Classic by default, and the golden maps from `tests/fixtures/maps`. |
-| `_SHOWCASE`, `Angled_Brush_Test`, `Simple_Map_Test_Extended` re-saved for 3.6 | `Angled_Brush_Test` and `Simple_Map_Test_Extended` (fixtures, `tests/fixtures/maps`) follow Fio's re-saves. |
-| `_SHOWCASE`: Fio's example map, which its tests, tools and golden frames read | Not kept: MiniWind's earlier fixture copy is removed. Its tests read `Simple_Map_Test_Extended` (water, caustics, glass, fog), with an orb or a shadow-casting light added in the test where the showcase had one; `Angled_Brush_Test` (convex brushes); or a cave. Its physics-prop count test is not taken. The Classic golden frames are `Office_Corridor` and `Simple_Map_Test_Extended` (over its pool). The benchmark and probe tools default to a cave or a fixture. Fio's maps browser still pins a `_SHOWCASE.json` when there is one; MiniWind has none. |
+| `tools/trace_play.py` traces Fio's stock maps and `monster_angle` | Traces three caves and `miniwind_world`, and `sprite_spin` (MiniWind's entity table has no `monster_angle`: its actors are single-facing). |
+| `tools/verify_identical.py` draws Classic and HD_High from `maps/` | Classic by default; a golden map built in code (the pool) is built for it. |
+| Fio's example and test maps (`_SHOWCASE`, `Simple_Map_Test_Extended`, `Office_Corridor`, `Angled_Brush_Test`, `Reel_To_Reel_Test`, `BigWorld_streaming_test` ...), which its tests, tools and golden frames read, and their 3.6 re-saves | None kept: MiniWind's maps are its own (`miniwind_world`, the caves). Its earlier copies (`tests/fixtures/maps`, and `maps/BigWorld_streaming_test.json`) are removed. The tests that read them build the level in code (`tests/helpers/scenes.py`: a room, a pool with caustics, glass, fog and an orb, the angled brushes, the reel-to-reel room from `tools/make_reel_to_reel_test_map.py`, a sculpted terrain), or read `miniwind_world` (`tests/helpers/shipped_world.py`) or a cave. The prop-physics count test is not taken. The Classic golden frames are `cave01`, `cave06` and the pool. The benchmark and probe tools default to a cave or `miniwind_world`. Fio's maps browser still pins a `_SHOWCASE.json` when there is one; MiniWind has none. |
+| Caustic lights pack their mode in the light block's `indices.w` (and its half depth in `indices.y`) | MiniWind's terrain-shadow-only lights had their strength in `indices.w`, so with caustics compiled in every light read as caustic and added no ordinary light. Their flag and strength move to `indices.y` (1 + strength in thousandths), read only for a light that is not caustic. |
 | The entity table's `FACING` re-reads `monster_angle` | Re-reads MiniWind's `sprite_spin` (a head actor's spin), and bumps `draw_version` so the kept sprite batch sees the turn. |
 | The sprite pass keeps its packed rows (`_sprite_batch`) | The same, with MiniWind's spin and tint columns in each row (seven instance attributes, not five, in every kept and spare vertex array). Reflections of actors in water (`mirror`) are packed afresh each time and leave the shared buffer marked, so the next kept batch uploads again. |
 | Sprites after water | The same; the edge falls are drawn with the water, before the sprites, and actors are still mirrored in it (`_reflect_source` is set before the water pass). |
@@ -121,14 +121,18 @@ On Linux (Python 3.13, Mesa llvmpipe under Xvfb):
   and freelook sessions under xdist workers), as in the 3.5 record.
 * **Classic lock**: `tools/classic_golden.py --lock-sources` re-recorded
   (39 files), and the golden frames and shader sources re-recorded with
-  `--update`. Before re-recording, `Office_Corridor` drew identically. Fio's
-  re-saved showcase, drawn with the old map, matched its editor frame
-  exactly; its Play frames differed in about 400 pixels (largest step 13),
-  on the glass that Fio 3.6 shades from the view's eye. The showcase has
-  since been removed, and `Simple_Map_Test_Extended` (over its pool) takes
-  its place in the golden set.
-* The tests moved off `_SHOWCASE` pass: water reflects effects, flow, wave
-  spacing, caustics panel, edit/undo/save/reload, raw uniform uploads,
-  textures on demand, brush semantics (GL), effect emitter and prop physics.
+  `--update`; `--check` then draws them identically. Before re-recording,
+  Fio's `Office_Corridor` drew identically, and Fio's re-saved showcase
+  matched its editor frame exactly (its Play frames differed in about 400
+  pixels, largest step 13, on the glass that Fio 3.6 shades from the view's
+  eye). With Fio's maps gone, the golden set is two caves and the pool built
+  in code.
+* The tests moved off Fio's maps pass: water reflects effects, flow, wave
+  spacing, caustics panel, caustics (GL; it waits for the sky's cloud bake,
+  which MiniWind's water reflects), edit/undo/save/reload, raw uniform
+  uploads, textures on demand, brush semantics (GL), effect emitter, the
+  reel-to-reel map and rotate/carry state, terrain parity, textures, grass
+  and tables, the sculpt save, map compatibility, AABB budgets and the
+  final audit.
 * `tools/migrate_prop_physics.py --check`: no `prop` record with physics in
   MiniWind's maps.

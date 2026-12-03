@@ -141,9 +141,9 @@ def test_the_export_tool_writes_a_version_3_copy(tmp_path):
 def test_a_streamed_legacy_world_is_migrated_record_by_record():
     """Resident or not, every record of a streamed Big World map is migrated
     at load, so saving writes no legacy record into a version 4 file."""
-    with open(repo_path('maps', 'BigWorld_streaming_test.json')) as handle:
-        world = json.load(handle)
-    settings = [t for t in world['things'] if 'bigworldsettings' in json.dumps(t).lower()]
+    from tests.helpers import shipped_world
+    world = shipped_world.level()          # MiniWind's world: its Big World settings
+    settings = [t for t in world['things'] if t['type'].lower() == 'bigworldsettings']
     settings = copy.deepcopy(settings)
     settings[0]['properties']['editor_streaming'] = True
     near = _legacy_brush('near', (0.0, 40.0, 0.0))

@@ -57,10 +57,9 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 
 DEFAULT_MAPS = [
     "maps/cave06.json",
-    "maps/MonsterTest.json",
-    "maps/Terrain_Test_medium.json",
-    "maps/Portal_Test.json",
-    "maps/Office_Corridor.json",
+    "maps/cave01.json",
+    "maps/cave12.json",
+    "maps/miniwind_world.json",
 ]
 
 

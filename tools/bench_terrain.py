@@ -4,7 +4,7 @@
                                               [--json OUT] [--dump PNG]
                                               [--background]
 
-Plays *MAP* (default ``BigWorld_streaming_test.json``) with the logic thread
+Plays *MAP* (default ``miniwind_world.json``) with the logic thread
 stepped from here, walks the scripted path until the terrain around the
 player has streamed in, then holds the camera still and times complete frames
 (``paintGL`` followed by ``glFinish``) three ways:
@@ -33,7 +33,7 @@ import sys
 import time
 
 ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-ap.add_argument('map', nargs='?', default='BigWorld_streaming_test.json')
+ap.add_argument('map', nargs='?', default='miniwind_world.json')
 ap.add_argument('--frames', type=int, default=40)
 ap.add_argument('--walk', type=int, default=240, help='frames walked before holding still')
 ap.add_argument('--json')

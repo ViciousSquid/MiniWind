@@ -1,7 +1,7 @@
 """Prove a change to Fio draws the same frames from the same tables.
 
     xvfb-run -a python tools/verify_identical.py --base OTHER_CHECKOUT
-        [--renderers Classic] [--maps Office_Corridor,Simple_Map_Test_Extended,...]
+        [--renderers Classic] [--maps cave01,cave06,pool,...]
         [--hd-sky procedural] [--out DIR]
 
 Each checkout (this one and ``--base``) is run in a process of its own. For
@@ -159,9 +159,10 @@ def capture(tree, renderer_name, names, out, sky=None):
         with open(settings, "w") as handle:
             parser.write(handle)
         settings_isolation.use(settings)
-        # MiniWind keeps Fio's golden maps as test fixtures (golden.MAP_DIR).
-        folder = golden.MAP_DIR if name in golden.MAPS else "maps"
-        session = FioTestSession(app, "%s/%s.json" % (folder, name), size=golden.SIZE)
+        # A golden map may be built in code (golden.SCENES); the rest are
+        # maps/ (an older --base tree has no golden.level).
+        level = getattr(golden, "level", lambda n: "maps/%s.json" % n)(name)
+        session = FioTestSession(app, level, size=golden.SIZE)
         instrument = None
         try:
             view = session.view

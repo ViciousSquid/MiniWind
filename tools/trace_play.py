@@ -24,10 +24,9 @@ import random
 import struct
 import sys
 
-# MiniWind: Fio's example maps it keeps as test fixtures, and two of its own.
-MAPS = ('tests/fixtures/maps/Office_Corridor.json',
-        'tests/fixtures/maps/Simple_Map_Test_Extended.json',
-        'maps/BigWorld_streaming_test.json', 'maps/cave01.json')
+# MiniWind's own maps (it ships none of Fio's example maps).
+MAPS = ('maps/cave01.json', 'maps/cave06.json', 'maps/cave12.json',
+        'maps/miniwind_world.json')
 COLUMNS = ('pos', 'hidden', 'class_bits', 'sprite_key_id', 'sprite_size',
            'sprite_spin', 'model_base_matrix', 'render_alpha',
            'sprite_fixed_yaw', 'model_recipe_id')

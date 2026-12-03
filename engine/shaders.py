@@ -551,9 +551,9 @@ def light_ubo_source(source, caustics=True, volumes=False):
         "    highp vec4 position;\n"
         "    vec4 color;\n"
         "    vec4 params;       // x=intensity, y=radius, z=source size, w=cookie shadow floor\n"
-        "    ivec4 indices;     // x=shadow index, y=terrain shadow only (MiniWind),\n"
-        "                       // z=cookie layer + 1 (0: none),\n"
-        "                       // w=terrain shadow strength x1000 (MiniWind)\n"
+        "    ivec4 indices;     // x=shadow index, z=cookie layer + 1 (0: none),\n"
+        "                       // w=caustic mode (y its half depth); without one,\n"
+        "                       // y=1 + terrain shadow strength x1000 (MiniWind)\n"
         "};\n"
         "layout(std140) uniform FioLightBlock {\n"
         f"    Light lights[{count}];\n"
@@ -607,11 +607,11 @@ def light_ubo_source(source, caustics=True, volumes=False):
     result = re.sub(r"lights\[([^]]+)\]\.radius\b", r"lights[\1].params.y", result)
     result = re.sub(
         r"lights\[([^]]+)\]\.terrainShadowStrength\b",
-        r"(float(lights[\1].indices.w) * 0.001)", result,
+        r"(float(max(lights[\1].indices.y - 1, 0)) * 0.001)", result,
     )
     result = re.sub(
         r"lights\[([^]]+)\]\.terrainShadowOnly\b",
-        r"lights[\1].indices.y", result,
+        r"int(lights[\1].indices.w <= 0 && lights[\1].indices.y > 0)", result,
     )
     result = re.sub(
         r"lights\[([^]]+)\]\.shadowIndex\b",

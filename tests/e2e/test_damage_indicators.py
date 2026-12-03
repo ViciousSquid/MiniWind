@@ -15,7 +15,10 @@ pytestmark = pytest.mark.qt
 
 from engine.view_hud import ViewHud
 
-MAP = "tests/fixtures/maps/Simple_Map_Test_Extended.json"   # Fio's example map (tests only)
+from tests.helpers import scenes                                  # noqa: E402
+
+#: Fio reads its Simple_Map_Test_Extended map here; MiniWind keeps no Fio map.
+MAP = scenes.simple_room
 PLAYER = (100.0, 40.0, -50.0)
 
 
@@ -61,7 +64,7 @@ def test_a_source_on_the_player_has_no_bearing():
 @pytest.mark.gl
 @pytest.mark.integration
 def test_a_hit_with_a_source_is_published_and_one_without_is_not(fio_session):
-    session = fio_session(MAP, size=(200, 160))
+    session = fio_session(MAP(), size=(200, 160))
     session.start_play()
     session.step(2)
     logic = session.logic
@@ -92,7 +95,7 @@ def test_a_hit_with_a_source_is_published_and_one_without_is_not(fio_session):
 @pytest.mark.gl
 @pytest.mark.integration
 def test_god_mode_takes_the_source_without_marking(fio_session):
-    session = fio_session(MAP, size=(200, 160))
+    session = fio_session(MAP(), size=(200, 160))
     session.start_play()
     session.step(2)
     runtime = session.logic.player_runtime

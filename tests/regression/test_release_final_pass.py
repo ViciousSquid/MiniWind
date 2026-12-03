@@ -398,16 +398,13 @@ def test_every_shipped_connection_resolves(path):
 
 
 def test_the_big_world_map_is_big_and_playable():
-    """The shipped Big World map was four brushes and could not enter Play (no
-    PlayerStart); it is now a streamed world large enough to exercise cell
-    parking, with its original terrain and settings."""
-    import os
+    """Fio's Big World test map was four brushes and could not enter Play (no
+    PlayerStart). MiniWind keeps no Fio map: its own world is the streamed
+    Big World map, large enough to exercise cell parking, with its terrain
+    and settings."""
+    from tests.helpers import shipped_world
 
-    from tests.helpers.paths import REPO_ROOT
-
-    with open(os.path.join(REPO_ROOT, "maps", "BigWorld_streaming_test.json"),
-              encoding="utf-8") as f:
-        level = json.load(f)
+    level = shipped_world.level()
     types = [t["type"].lower() for t in level["things"]]
     assert "playerstart" in types and "bigworldsettings" in types
     assert level.get("terrain_data")

@@ -11,12 +11,15 @@ pytest.importorskip("PyQt5")
 
 pytestmark = [pytest.mark.qt, pytest.mark.integration]
 
-MAP = "tests/fixtures/maps/Office_Corridor.json"   # Fio's example map (tests only)
+from tests.helpers import scenes                                  # noqa: E402
+
+#: Fio reads its Office_Corridor map here; MiniWind keeps no Fio map.
+MAP = scenes.simple_room
 
 
 def test_a_driver_without_the_extensions_is_not_asked(fio_session, monkeypatch):
     import engine.sysmon as module
-    sysmon = fio_session(MAP).view.sysmon
+    sysmon = fio_session(MAP()).view.sysmon
     sysmon._vram_extension_flags = (False, False)
     sysmon._vram_cache_time = 0
     asked = []
@@ -28,7 +31,7 @@ def test_a_driver_without_the_extensions_is_not_asked(fio_session, monkeypatch):
 
 def test_the_extensions_are_read_once_from_the_context(fio_session, monkeypatch):
     import engine.sysmon as module
-    sysmon = fio_session(MAP).view.sysmon
+    sysmon = fio_session(MAP()).view.sysmon
     sysmon._vram_extension_flags = None
     names = [b"GL_ARB_something", b"GL_ATI_meminfo"]
     monkeypatch.setattr(module.gl, "glGetIntegerv", lambda name: len(names))
@@ -40,7 +43,7 @@ def test_the_extensions_are_read_once_from_the_context(fio_session, monkeypatch)
 
 def test_an_advertised_query_is_used(fio_session, monkeypatch):
     import engine.sysmon as module
-    sysmon = fio_session(MAP).view.sysmon
+    sysmon = fio_session(MAP()).view.sysmon
     sysmon._vram_extension_flags = (True, False)
     sysmon._vram_cache_time = 0
     answers = {module.GL_GPU_MEM_INFO_DEDICATED_VIDMEM_NVX: 8 * 1024 * 1024,

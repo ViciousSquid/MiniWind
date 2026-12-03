@@ -1,10 +1,13 @@
 """Stage 0: the AABB budgets the unified brush model must stay within.
 
 Boxes are ~99 % of Fio's brushes; the unified model must not make them
-dearer. Measured on the 3,604-box Big World streaming map (CPython 3.13,
-x86-64) when the budgets were set:
+dearer. Fio measured on its 3,604-box Big World streaming map (CPython 3.13,
+x86-64) when the budgets were set; MiniWind keeps no Fio map and measures the
+box dicts of its own world (``maps/miniwind_world.json``, ~16,000 boxes, most
+with a per-face ``uv_scale``):
 
-* **1,359 B** of Python heap per box dict, as the map loads it;
+* **2,035 B** of Python heap per box dict, as MiniWind's world loads it
+  (1,359 B on Fio's map, whose boxes carry fewer keys);
 * **357 B** per RenderTable row (the column bytes) and **545 B** per row
   retained by a synced table (columns plus id map and interned names) --
   353 and 541 until water's Wave Spacing added one float32 column;
@@ -30,12 +33,13 @@ import pytest
 from engine import brush_geometry as bg
 from engine import render_table as rt
 from engine.render_table import RenderTable
+from tests.helpers import shipped_world
 from tests.helpers.paths import repo_path
 
 pytestmark = pytest.mark.perf
 
 MEASURED_ON = (3, 13)
-BOX_HEAP_BYTES = 1359
+BOX_HEAP_BYTES = 2035          # MiniWind's world (2034.9 measured on 3.13)
 # +8 for water_flow (water "Direction": two float32 a row).
 ROW_COLUMN_BYTES = 365
 # 545.007 measured on 3.13 at this head: the recorded 545 was a rounded figure,
@@ -50,10 +54,10 @@ def _budget(value):
 
 @pytest.fixture(scope='module')
 def boxes():
-    with open(repo_path('maps', 'BigWorld_streaming_test.json')) as handle:
+    with open(shipped_world.PATH) as handle:
         raw = json.load(handle)['brushes']
     out = [b for b in raw if not b.get('geometry')]
-    assert len(out) == 3604
+    assert len(out) > 10000
     return out
 
 
@@ -87,14 +91,14 @@ def measured():
     import subprocess
     out = subprocess.run(
         [sys.executable, '-c', _MEASURE, repo_path(),
-         repo_path('maps', 'BigWorld_streaming_test.json')],
+         shipped_world.PATH],
         check=True, capture_output=True, text=True).stdout
     return json.loads(out.strip().splitlines()[-1])
 
 
 def test_a_box_dict_stays_within_its_heap_budget(measured):
     per_box = measured['box_heap'] / measured['boxes']
-    assert measured['boxes'] == 3604
+    assert measured['boxes'] > 10000
     assert per_box <= _budget(BOX_HEAP_BYTES), "%.0f B per box" % per_box
 
 

@@ -1,8 +1,9 @@
 """Small, complete maps built in code, for tests that need a whole level.
 
 Fio's suite drives several of its tests through its example maps
-(``_SHOWCASE.json``, ``Portal_Test.json``, ``MonsterTest.json`` ...). MiniWind
-ships none of them, so those tests build the level they need here instead:
+(``_SHOWCASE.json``, ``Simple_Map_Test_Extended.json``, ``Office_Corridor.json``,
+``Portal_Test.json``, ``Reel_To_Reel_Test.json``,
+``Angled_Brush_Test.json`` ...). MiniWind ships none of them, so those tests build the level they need here instead:
 plain map dicts in the saved-file shape (``{"brushes": [...], "things":
 [...]}``), each holding what the test relied on in the map it replaces, and
 nothing taken from a file. :func:`write` puts one on disk for a test that
@@ -13,6 +14,8 @@ Everything is deterministic: names and ids come from
 referenced.
 """
 
+import copy
+import functools
 import json
 
 from engine import brush_geometry as bg
@@ -149,6 +152,52 @@ def terrain_map(chunks=2, chunk_size=256.0):
                        _light("Light_1", (0, 768, 0))], terrain_data=terrain)
 
 
+def sculpted_terrain_data():
+    """A small procedural terrain (5 x 5 chunks of 256) with a sculpted hill.
+
+    The terrain tests compare what the GPU draws with a frozen CPU mesh of the
+    same heightfield (``tests.helpers.terrain_reference``): procedural heights
+    plus sculpt offsets. The hill is written as the legacy ``sculpt_offsets``
+    triples (grid cells of 4 units), spanning chunks (-1..0, -4..-2).
+    """
+    import math
+    hill = []
+    for gx in range(-15, 14):
+        for gz in range(-204, -79):
+            h = 67.0 * math.exp(-((gx + 1) ** 2) / 60.0 - ((gz + 142) ** 2) / 900.0)
+            if h > 1e-3:
+                hill.append([gx, gz, h])
+    return {
+        "enabled": True, "solid": True, "seed": 42, "biome": "Grassy Hills",
+        "chunk_size": 256.0, "base_resolution": 20, "offset_x": 0.0,
+        "offset_z": 0.0, "offset_y": 0.0, "min_chunk_x": -2, "max_chunk_x": 2,
+        "min_chunk_z": -2, "max_chunk_z": 2, "use_textures": False,
+        "flat_mode": False,
+        "custom_biome": {
+            "name": "Grassy Hills", "base_height": 0.0, "height_scale": 200,
+            "hills_scale": 0.005, "hills_intensity": 1.2,
+            "mountains_enabled": False, "mountains_scale": 0.002,
+            "mountains_intensity": 1.0, "mountains_sharpness": 1.0,
+            "valleys_enabled": False, "valleys_scale": 0.003, "valleys_depth": 0.5,
+            "plateaus_enabled": False, "plateaus_scale": 0.004,
+            "plateaus_intensity": 0.5, "plateaus_flatness": 0.7,
+            "trees_enabled": True, "tree_density": 0.2,
+            "color_gradient": [[0.0, [0.2, 0.3, 0.1]], [0.4, [0.1, 0.5, 0.2]],
+                               [0.7, [0.3, 0.3, 0.3]], [1.0, [1.0, 1.0, 1.0]]],
+            "blend_weights": [1.5, 0.5, 0.1, 0.0],
+            "terrain_height_scale": 1.0 / 300.0},
+        "sculpt_offsets": hill, "sculpt_grid_resolution": 4.0,
+    }
+
+
+def sculpted_terrain():
+    """:func:`sculpted_terrain_data` loaded into a Terrain (no GL)."""
+    from engine.terrain import Terrain
+    t = Terrain()
+    t.from_dict(sculpted_terrain_data())
+    return t
+
+
 def showcase():
     """One of everything a full level carries, in one room.
 
@@ -226,6 +275,118 @@ def showcase():
         _portal("Portal_2", "Portal_1", (1792, 128, 0), 270, active=False),
     ]
     return _level(brushes, things)
+
+
+#: Where :func:`pool` puts its water (centre, size) and the orb over it.
+POOL_CENTRE = (0.0, 32.0, 0.0)
+POOL_SIZE = (768.0, 64.0, 768.0)
+POOL_ORB = (0.0, 260.0, 0.0)
+
+
+def pool():
+    """A room with a pool in it: the water tests' level.
+
+    The water (top at y=64) has waves and caustics (Top); an ORB Effect hangs
+    over it, the light above it casts shadows, and the room holds a glass
+    and a fog brush, a human monster and a crate Prop.
+    """
+    brushes = room(size=2048.0, height=512.0)
+    brushes += [
+        box_brush("pool", POOL_CENTRE, POOL_SIZE, shader="Water",
+                  water_tint=[0.0, 0.4, 0.6], water_opacity=0.6,
+                  water_reflectivity=0.5, water_wave_enabled=True,
+                  water_wave_height=0.5, water_caustics="top",
+                  caustic_reach=600.0, caustic_strength=0.2),
+        box_brush("glass", (-640, 128, 512), (32, 256, 384), shader="Glass",
+                  glass_color=[0.9, 0.95, 1.0], glass_opacity=0.3,
+                  glass_refraction=2.5, glass_fresnel=0.84),
+        box_brush("fog", (640, 72, 512), (272, 144, 480), shader="Fog",
+                  is_fog=True, fog_density=2.0, fog_color=[0.5, 0.6, 0.7]),
+    ]
+    things = [
+        _player_start((0, 64, -768)),
+        _thing("light", "Light_1", (0, 448, 0), color=[255, 240, 220],
+               intensity=1.0, radius=1400.0, casts_shadows=True),
+        _light("Light_2", (-768, 384, -768)),
+        _light("Light_3", (768, 384, 768)),
+        _thing("monster", "Monster_1", (640, 64, -320), monster_type="human",
+               health=50, damage=10, awake=False, sprite_width=128,
+               sprite_height=192, sight=512, variant="variant1"),
+        _thing("prop", "Crate_1", (-512, 32, -512),
+               sprite_path="assets/textures/WoodenCrate_512.jpg"),
+        _thing("effect", "Orb_1", POOL_ORB, effect_type="ORB",
+               orb_texture="assets/textures/effects/orb05.gif",
+               width=256.0, height=256.0, intensity=1.0,
+               colour=[255, 110, 25], light_enabled=True, light_radius=400.0,
+               light_intensity=2.5, light_colour=[74, 155, 255],
+               effect_seed=1946512464, emitter="NONE"),
+    ]
+    return _level(brushes, things)
+
+
+ANGLED_RAMPS = (stable_id("angled/ramp_west"), stable_id("angled/ramp_east"))
+
+
+def angled_brushes():
+    """The brushes of Fio's ``Angled_Brush_Test.json``, rebuilt.
+
+    A floor and a back wall (boxes), two ramps and a wedge -- boxes cut once,
+    so each keeps its six tagged faces and gains one cut face -- and a box
+    turned 30 degrees about the vertical, which has six tagged faces and no
+    cut. :data:`ANGLED_RAMPS` are the two ramps' ids.
+    """
+    from tests.helpers.worlds import angled_brush, box_brush
+
+    def textured(texture):
+        return {tag: texture for tag in bg.FACE_TAGS}
+
+    floor = box_brush("angled/floor", (0, -8, 0), (1600, 48, 1600),
+                      textures=textured("Dev/512.jpg"))
+    wall = box_brush("angled/back_wall", (0, 200, -780), (1600, 400, 40),
+                     textures=textured("Dev/512.jpg"))
+    ramp_west = angled_brush("angled/ramp_west", (-400, 100, 0), (400, 200, 300),
+                             clip_normal=(0.5, 1.0, 0.0),
+                             textures=textured("Dev/256.jpg"))
+    ramp_east = angled_brush("angled/ramp_east", (400, 100, -200), (300, 160, 400),
+                             clip_normal=(0.0, 1.0, -0.6),
+                             textures=textured("Dev/256.jpg"))
+    wedge = angled_brush("angled/wedge", (0, 128, 500), (400, 256, 400),
+                         clip_normal=(1.0, 0.4, 1.0),
+                         textures=textured("Dev/128.jpg"))
+    turned = box_brush("angled/turned", (300, 150, 300), (120, 300, 120),
+                       textures=textured("Dev/128.jpg"))
+    assert bg.rotate_brush(turned, 30.0, (0.0, 1.0, 0.0))
+    for brush in (ramp_west, ramp_east, wedge, turned):
+        assert {p.get("face") for p in brush["geometry"]["planes"]} >= set(bg.FACE_TAGS)
+    return [floor, ramp_west, ramp_east, wedge, turned, wall]
+
+
+def reel_to_reel():
+    """Fio's reel-to-reel test map, built by tools/make_reel_to_reel_test_map.py.
+
+    The bundled reel-to-reel pack's two mainframes against a machine room's
+    back wall, two reels on each; buttons toggle and reverse them.
+    """
+    return copy.deepcopy(_reel_to_reel())
+
+
+@functools.lru_cache(maxsize=1)
+def _reel_to_reel():
+    import importlib.util
+    from tests.helpers.paths import repo_path
+    spec = importlib.util.spec_from_file_location(
+        "make_reel_to_reel_test_map", repo_path("tools", "make_reel_to_reel_test_map.py"))
+    tool = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(tool)
+    return json.loads(json.dumps(tool.build()))
+
+
+def saved(level):
+    """*level* as the editor saves it now (the current map version)."""
+    from editor.editor_state import EditorState
+    state = EditorState()
+    state.load_from_data(level, stream_editor=False, save_undo=False)
+    return json.loads(json.dumps(state.get_level_data()))
 
 
 def write(directory, name, level):

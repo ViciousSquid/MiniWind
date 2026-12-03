@@ -110,10 +110,13 @@ def test_shared_gpu_payload_fades_live_without_mutating_authored_lights(monkeypa
     packet = renderer._get_active_lights(config)
     renderer._upload_light_ubo(packet, 1)
     assert uploads[-1]['params'][0, :2].tolist() == [1, 512]
-    # Terrain-only shadow: indices.y on, indices.w its strength in thousandths
-    # (params.z is Fio's source size).
-    assert uploads[-1]['indices'][0, 3] == 650
-    assert uploads[-1]['indices'][0, 1] == 1
+    # Terrain-only shadow: indices.y is 1 + its strength in thousandths
+    # (params.z is Fio's source size). indices.w is Fio's caustic mode: an
+    # ordinary light leaves it 0 (any other value made the light caustic,
+    # adding none of its light, in a frame with caustic water).
+    assert uploads[-1]['indices'][0, 1] == 651
+    assert not uploads[-1]['indices'][:, 3].any()
+    assert not uploads[-1]['indices'][1:len(table.light_params), 1].any()
     # Same slots/generation, different player position: cache must not reuse
     # the old intensity. Every lit shader consumes this shared payload.
     config['light_focus'] = (256, 0, 0)

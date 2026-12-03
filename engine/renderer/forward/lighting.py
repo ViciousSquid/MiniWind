@@ -246,19 +246,18 @@ class LightingMixin:
         sizes = getattr(table, 'light_size', None)
         if sizes is not None:
             active['params'][:, 2] = sizes[active_lights]
-        # Terrain-only silhouette shadows ride the spare integer
-        # lanes (params.z/w and indices.x/z are Fio's): indices.y says the
-        # light shades terrain only, indices.w its shadow strength in
-        # thousandths (shaders.light_ubo_source reads them back).
-        shadow_strength = getattr(table, 'light_terrain_shadow_strength', None)
-        if shadow_strength is not None:
-            active['indices'][:, 3] = np.rint(
-                np.clip(shadow_strength[active_lights], 0.0, 1.0) * 1000.0
-            ).astype(np.int32, copy=False)
+        # A light that only casts the terrain's shadows rides indices.y,
+        # which only a caustic light (indices.w its mode) uses otherwise: 0
+        # for an ordinary light, 1 + its shadow strength in thousandths for a
+        # terrain-shadow-only one (shaders.light_ubo_source reads it back).
+        # indices.w stays Fio's: any value there makes a light caustic.
         shadow_only = getattr(table, 'light_terrain_shadow_only', None)
         if shadow_only is not None:
-            active['indices'][:, 1] = shadow_only[active_lights].astype(
-                np.int32, copy=False)
+            strength = getattr(table, 'light_terrain_shadow_strength', None)
+            thousandths = (np.zeros(count, dtype=np.int32) if strength is None else np.rint(
+                np.clip(strength[active_lights], 0.0, 1.0) * 1000.0).astype(np.int32))
+            active['indices'][:, 1] = np.where(
+                shadow_only[active_lights], thousandths + 1, 0).astype(np.int32, copy=False)
         # Shared by brush, model, terrain and water shaders. Never change the
         # table's authored intensity (which also drives flicker and I/O).
         active['params'][:, 0] *= weights

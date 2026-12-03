@@ -1,21 +1,21 @@
 """The bundled reel-to-reel pack and the map that shows it off.
 
 ``assets/bundled_reel_to_reel.fiopak`` is a user pack shipped with Fio: two
-mainframes and three tape reels (GLB). ``maps/Reel_To_Reel_Test.json``
-(built by ``tools/make_reel_to_reel_test_map.py``) mounts two reels on each
+mainframes and three tape reels (GLB). Fio's ``maps/Reel_To_Reel_Test.json``
+(MiniWind ships no copy; :func:`tests.helpers.scenes.reel_to_reel` builds it
+with ``tools/make_reel_to_reel_test_map.py``) mounts two reels on each
 mainframe's hubs; one machine's reels run from the start of Play, a button
 toggles the other's and a second button reverses the first's.
 """
 
-import json
 import os
 
 import pytest
 
+from tests.helpers import scenes
 from tests.helpers.paths import REPO_ROOT
 
 PACK = os.path.join(REPO_ROOT, "assets", "bundled_reel_to_reel.fiopak")
-MAP = os.path.join(REPO_ROOT, "tests", "fixtures", "maps", "Reel_To_Reel_Test.json")
 MODELS = tuple("assets/models/%s.glb" % name for name in (
     "reel_mainframe_tall", "reel_mainframe_wide",
     "tape_reel_blue", "tape_reel_cream", "tape_reel_orange"))
@@ -29,10 +29,8 @@ WIDE_REELS = ("Wide_Reel_Supply", "Wide_Reel_Takeup")
 @pytest.fixture
 def state(qt_app):
     from editor.editor_state import EditorState
-    with open(MAP, encoding="utf-8") as fh:
-        level = json.load(fh)
     loaded = EditorState()
-    loaded.load_from_data(level, save_undo=False)
+    loaded.load_from_data(scenes.reel_to_reel(), save_undo=False)
     return loaded
 
 
@@ -143,14 +141,15 @@ def test_the_maps_connections_all_validate(state):
 
 # -- in the editor and in Play ------------------------------------------------
 
-def test_the_editor_opens_the_map(main_window):
-    assert main_window.load_level_file(MAP)
+def test_the_editor_opens_the_map(main_window, tmp_path):
+    assert main_window.load_level_file(
+        scenes.write(tmp_path, "Reel_To_Reel_Test.json", scenes.reel_to_reel()))
     names = {t.properties.get("name") for t in main_window.state.things}
     assert set(TALL_REELS + WIDE_REELS) <= names
 
 
 def test_in_play_one_machine_runs_and_the_buttons_drive_the_reels(fio_session):
-    session = fio_session("tests/fixtures/maps/Reel_To_Reel_Test.json")
+    session = fio_session(scenes.reel_to_reel())
     state = session.state
     reels = {name: _named(state, name) for name in TALL_REELS + WIDE_REELS}
     session.start_play()

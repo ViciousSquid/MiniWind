@@ -22,7 +22,7 @@
  "engine/renderer/forward/edge_sky.py": "a3e0d379ea2dd8a9bf4da92fa0c051d2a6e3fbff2aff09afe405c23a741e5bde",
  "engine/renderer/forward/explosion_rows.py": "41a5c04dfc43a9ad81b9c3f138363b4e0dd49bf546c53206f4c050f5d4842df4",
  "engine/renderer/forward/instancing.py": "8a61995759b2e4bc3ec42653a8543de9721feee8bcec167bf08efe7f3bcbe046",
- "engine/renderer/forward/lighting.py": "4b0557fd143419103beb5146b6027dab5f5e3557a881c0d2dfa81ddca148b1f1",
+ "engine/renderer/forward/lighting.py": "edf6bc65c51e02046cecdc39f86453e76c5d2fba05fb0bde3a770f6022368ee1",
  "engine/renderer/forward/occlusion.py": "ce39e502fef45f74d1ab8b9ce0aa28c5532ca319483fc5047c36064825cd29e8",
  "engine/renderer/forward/overlay/__init__.py": "e774b250bade8abcac26aedfb5bc5d087e252e081cc329a2b277ab8bccf50069",
  "engine/renderer/forward/overlay/triangles.py": "bd8866f61f73d4aa48e7578b5a531e15b26ecbde696547d4e6e3c43f8483de5f",
@@ -37,5 +37,5 @@
  "engine/renderer/forward/wireframe/__init__.py": "44bfbd6cde98822c7f4d90ab3a4cb6a27e9bd1e643b6d666cde394219773ea65",
  "engine/renderer/forward/wireframe/distance.py": "48168be0da11635f26f48ae219ab014b8f77e04ce597d254705fcaf94d65b893",
  "engine/renderer/forward/wireframe/edges.py": "4387efb01df56ef0ba5fce76ecc583f1f55f029925ef4b01977f367af880fa1f",
- "engine/shaders.py": "7592f8b9c82693bc6a9a0195f5530d309cf51f82cb79326dae59b8bf386b8a8d"
+ "engine/shaders.py": "c37b2eb5fd394d3d6722a0a44a4da0cb3a9bfcf50fcad9fdcc2fced92d912c22"
 }

@@ -339,9 +339,10 @@ def macos_first_window(qt_app):
 
 @pytest.fixture
 def armed(fio_session, qt_app):
-    """A fixture map in Play, the window active, the shotgun equipped and
-    ready. (Fio plays its showcase, which MiniWind does not keep.)"""
-    session = fio_session('tests/fixtures/maps/Simple_Map_Test_Extended.json', size=(800, 450))
+    """A level in Play, the window active, the shotgun equipped and ready.
+    (Fio plays its showcase map; MiniWind keeps no Fio map.)"""
+    from tests.helpers import scenes
+    session = fio_session(scenes.pool(), size=(800, 450))
     window = session.window
     if platform_name() != 'wayland':
         # Wholly on screen, or a click meant for the Play button lands on the

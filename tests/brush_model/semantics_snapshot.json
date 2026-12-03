@@ -1,12 +1,4 @@
 {
- "BigWorld_streaming_test.json": {
-  "brushes": 3604,
-  "digest": "d87a76f7e0c968661dae283a121553abc0c2abe77aefc57c32e7494a7f65bfa9",
-  "encodings": {
-   "box": 3604
-  },
-  "inconsistencies": {}
- },
  "cave01.json": {
   "brushes": 81,
   "digest": "22beab5c91266ad8709fd99c884fc53aa9239a3da4498fc71404f3cef9621e95",
