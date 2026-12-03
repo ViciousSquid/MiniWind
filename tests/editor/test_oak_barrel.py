@@ -40,7 +40,11 @@ def test_a_map_naming_an_oil_drum_gets_the_oak_barrel(old):
     prop = Prop(properties={"name": "barrel", "render_mode": "model",
                             "model_path": old, "explosive": True})
     assert prop.properties["model_path"] == OAK
-    assert prop.properties["topples"] is True
+    assert "topples" not in prop.properties            # a Prop never moves
+    body = Prop(properties={"name": "barrel", "render_mode": "model",
+                            "model_path": old, "physics_enabled": True})
+    assert body.properties["model_path"] == OAK
+    assert body.properties["topples"] is True          # a PROP_Physics barrel falls over
     assert model_preset_name(old) == "Oak Barrel"
 
 

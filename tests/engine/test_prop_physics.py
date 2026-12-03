@@ -1,11 +1,12 @@
 """PROP_Physics: the one thing in a Fio world the physics simulates.
 
-A Prop is a model (or billboard) in the world: it may collide, be carried or
-collected, but it never moves by physics. PROP_Physics is the Prop that does
--- a Prop in every other way, saved as ``prop_physics``. These pin the
-separation, the maps that were migrated to it, and that the I/O system treats
-the two alike: every input, output, handler and check a Prop has, a
-PROP_Physics has too, so no map's logic breaks.
+A Prop (MiniWind) is a model in the world, solid or not, and nothing else.
+PROP_Physics is everything else: the thing physics moves, and the only one
+carried, collected or drawn as a sprite -- a Prop in every other way, saved
+as ``prop_physics``. These pin the separation, the maps that were migrated to
+it, and that the I/O system treats the two alike: every input, output,
+handler and check a Prop has, a PROP_Physics has too, so no map's logic
+breaks.
 """
 import json
 import pathlib
@@ -29,6 +30,8 @@ def test_a_prop_never_has_physics():
     assert prop.properties['type'] == PROP_TYPE
     assert prop.properties['physics_enabled'] is False
     assert not is_physics_prop(prop)
+    assert 'carry_enabled' not in prop.properties
+    assert 'collect_enabled' not in prop.properties
 
 
 def test_a_prop_physics_always_has_physics_and_is_a_prop():
@@ -48,9 +51,12 @@ def test_a_new_prop_physics_starts_as_a_solid_carryable_falling_box():
     assert p['render_mode'] == 'model' and p['model_path']
 
 
-def test_a_carried_only_prop_stays_a_prop():
-    prop = Prop(pos=[0, 0, 0], properties={'carry_enabled': True})
-    assert type(prop) is Prop and prop.properties['carry_enabled'] is True
+def test_a_carried_or_collected_prop_is_a_prop_physics():
+    for extra in ({'carry_enabled': True}, {'collect_enabled': True}):
+        body = Prop(pos=[0, 0, 0], properties=dict(extra))
+        assert type(body) is PROP_Physics
+        for key, value in extra.items():
+            assert body.properties[key] is value
 
 
 def test_set_physics_turns_one_into_the_other_in_place():
@@ -61,9 +67,13 @@ def test_set_physics_turns_one_into_the_other_in_place():
     assert prop.properties['type'] == PROP_PHYSICS_TYPE
     assert prop.properties['physics_enabled'] is True
     assert prop.properties['no_collision'] is True       # Solid as authored
+    assert prop.properties['carry_enabled'] is False     # given, but off
     assert set_physics(prop, False)
     assert type(prop) is Prop and prop.properties['type'] == PROP_TYPE
     assert prop.properties['physics_enabled'] is False
+    # Made a Prop: a model, with only its collision.
+    assert prop.properties['render_mode'] == 'model'
+    assert 'carry_enabled' not in prop.properties and 'mass' not in prop.properties
     assert not set_physics(prop, False)                  # already a Prop
     assert not set_physics(object(), True)               # not a Prop at all
 
@@ -146,20 +156,32 @@ def test_the_migration_rewrites_only_the_type_tokens(tmp_path):
         {'type': 'logic_spawner', 'pos': [2, 0, 0], 'properties': {
             'type': 'logic_spawner', 'spawn_type': 'Prop',
             'spawn_properties': {'physics_enabled': True}}},
+        {'type': 'prop', 'pos': [3, 0, 0], 'properties': {
+            'type': 'prop', 'collect_enabled': True, 'render_mode': 'billboard'}},
+        {'type': 'prop', 'pos': [4, 0, 0], 'properties': {
+            'type': 'prop', 'render_mode': 'billboard', 'sprite_path': 'a.png'}},
+        # A model, solid or not: a Prop, left as it is.
+        {'type': 'prop', 'pos': [5, 0, 0], 'properties': {
+            'type': 'prop', 'render_mode': 'model', 'model_path': 'm.obj',
+            'carry_enabled': False, 'no_collision': False}},
     ]}
+    converted = (0, 1, 3, 4)
     for layout in ({'separators': (',', ':')}, {'indent': 4}):
         path = tmp_path / 'map.json'
         path.write_text(json.dumps(data, **layout))
-        assert tool.migrate_file(str(path), check=True) == 2
-        assert tool.migrate_file(str(path)) == 2
+        assert tool.migrate_file(str(path), check=True) == 5
+        assert tool.migrate_file(str(path)) == 5
         text = path.read_text()
         migrated = json.loads(text)
-        assert [t['type'] for t in migrated['things']] == ['prop_physics', 'prop', 'logic_spawner']
+        assert [t['type'] for t in migrated['things']] == [
+            'prop_physics', 'prop_physics', 'logic_spawner', 'prop_physics',
+            'prop_physics', 'prop']
         assert migrated['things'][0]['properties']['type'] == 'prop_physics'
         assert migrated['things'][2]['properties']['spawn_type'] == 'PROP_Physics'
         expected = json.loads(json.dumps(data))
-        expected['things'][0]['type'] = 'prop_physics'
-        expected['things'][0]['properties']['type'] = 'prop_physics'
+        for index in converted:
+            expected['things'][index]['type'] = 'prop_physics'
+            expected['things'][index]['properties']['type'] = 'prop_physics'
         expected['things'][2]['properties']['spawn_type'] = 'PROP_Physics'
         assert text == json.dumps(expected, **layout)       # same layout
         assert tool.migrate_file(str(path)) == 0             # and only once

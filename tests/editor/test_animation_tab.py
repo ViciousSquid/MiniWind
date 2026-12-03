@@ -43,8 +43,15 @@ def test_only_a_model_prop_has_the_animation_tab(main_window):
     tabs = panel.tab_widget
     titles = [tabs.tabText(i) for i in range(tabs.count())]
     assert _animation_shown(panel)
-    # After Physics, before Advanced and I/O.
-    assert titles.index("Physics") < titles.index("Animation")
+    # A Prop has no Physics tab; a PROP_Physics's Animation follows Physics.
+    assert "Physics" not in titles
+    from engine.prop_entity import PROP_Physics
+    body_panel = _select(main_window, PROP_Physics(pos=[32, 0, 0]))
+    body_titles = [body_panel.tab_widget.tabText(i)
+                   for i in range(body_panel.tab_widget.count())]
+    assert body_titles.index("Physics") < body_titles.index("Animation")
+    panel = _select(main_window, _model_prop())
+    titles = [panel.tab_widget.tabText(i) for i in range(panel.tab_widget.count())]
     for later in ("Advanced", "I/O"):
         if later in titles:
             assert titles.index("Animation") < titles.index(later)
@@ -61,7 +68,10 @@ def test_only_a_model_prop_has_the_animation_tab(main_window):
 
 
 def test_switching_representation_shows_and_hides_the_tab(main_window):
-    prop = _model_prop()
+    # Only a PROP_Physics has a Representation (a Prop is always a model).
+    from engine.prop_entity import PROP_Physics
+    prop = PROP_Physics(pos=[0, 0, 0], properties={
+        'model_path': 'assets/models/Oak_Barrel.obj'})
     panel = _select(main_window, prop)
     combo = panel._widgets['prop_render_mode_combo']
     combo.setCurrentText('Sprite')

@@ -84,6 +84,9 @@ def clock(monkeypatch, request):
 
 
 def _barrel(name, x, z, **props):
+    # Collision Off, as a Prop's was by default before Props were solid
+    # models: the arrows are caught by the catcher, not stopped by the mesh.
+    props.setdefault("no_collision", True)
     return make_thing(Prop, name, (x, 0.0, z), model_path="Oak_Barrel.obj", **props)
 
 

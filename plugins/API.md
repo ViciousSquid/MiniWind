@@ -1077,7 +1077,7 @@ Passed to `FioPlugin.on_tick` once per play-mode tick.
 | `delta` | `float` | Seconds since the previous tick. |
 | `use_pressed` | `bool` | The edge-triggered "use/interact" key for this tick (already consumed by the logic thread). Treat `True` as a single press. |
 | `keys` | `frozenset` | The raw held-key set (Qt key codes on the engine host). Prefer `key_down`. |
-| `interaction_consumed` | `bool` | `True` if the core already set a HUD prompt / consumed the use press this tick (door, collectible Prop, level-changer). Avoid clobbering unless you own a crosshair target. |
+| `interaction_consumed` | `bool` | `True` if the core already set a HUD prompt / consumed the use press this tick (door, collectible PROP_Physics, level-changer). Avoid clobbering unless you own a crosshair target. |
 | `logic` | `Any` | The play session's logic object (set by the manager). |
 
 ### Input

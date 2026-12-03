@@ -1,9 +1,11 @@
-"""Switching a Prop's representation to Model gives it something to draw.
+"""A Prop's panel, and switching a PROP_Physics between sprite and model.
 
-``render_mode`` and the asset paths have to stay coherent in both directions.
-A fresh Prop is a billboard because the defaults ship a sprite and no mesh;
-the mirror of that is that asking for a model must produce a model, rather
-than a Prop set to 'model' with an empty ``model_path`` and nothing on screen.
+A Prop (MiniWind) is a model, solid or not: its panel has no Representation
+and no Physics tab, only a Collision choice (Off, AABB or Mesh). Only a
+PROP_Physics may be a sprite, and for it ``render_mode`` and the asset paths
+have to stay coherent in both directions: asking for a model must produce a
+model, rather than one set to 'model' with an empty ``model_path`` and
+nothing on screen.
 """
 
 import os
@@ -14,8 +16,8 @@ pytest.importorskip("PyQt5", reason="the property panel is editor-tier")
 
 from editor.main_window import MainWindow               # noqa: E402
 from editor.property_editor import PropertyEditor      # noqa: E402
-from engine.prop_entity import (PROP_DEFAULTS, Prop,
-                                legacy_model_properties)  # noqa: E402
+from engine.prop_entity import (PHYSICS_ONLY_KEYS, PROP_DEFAULTS,  # noqa: E402
+                                PROP_Physics, Prop, legacy_model_properties)
 
 pytestmark = pytest.mark.qt
 
@@ -36,11 +38,25 @@ def panel(qt_app):
     qt_app.processEvents()
 
 
-def representation_combo(panel, thing):
+def sprite():
+    """A PROP_Physics drawn as a sprite -- the only thing that may be one."""
+    return PROP_Physics(pos=[0, 0, 0], properties={
+        'render_mode': 'billboard', 'sprite_path': 'assets/sprites/pickup.png'})
+
+
+def show(panel, thing):
     # current_object is what update_object_prop writes through; the editor sets
     # it when the selection changes.
     panel.current_object = thing
     panel.populate_for_thing(thing)
+
+
+def tab_names(panel):
+    return [panel.tab_widget.tabText(i) for i in range(panel.tab_widget.count())]
+
+
+def representation_combo(panel, thing):
+    show(panel, thing)
     combo = panel._widgets.get('prop_render_mode_combo')
     assert combo is not None, "the Representation combo is not in the panel"
     return combo
@@ -57,16 +73,55 @@ def test_the_default_model_is_a_real_asset():
         % Prop.DEFAULT_MODEL_PATH)
 
 
-def test_the_default_model_is_not_applied_to_every_prop():
+def test_the_default_model_is_not_applied_to_a_sprite():
     """Model collision is built from ``model_path`` regardless of render_mode.
 
-    A default mesh on every Prop would give every billboard one barrel-shaped
+    A default mesh on every sprite would give each one barrel-shaped
     collision, and would make the implied render mode read as 'model'.
     """
     assert 'model_path' not in PROP_DEFAULTS
-    fresh = Prop(pos=[0, 0, 0])
+    fresh = sprite()
     assert not fresh.properties.get('model_path')
     assert fresh.properties['render_mode'] == 'billboard'
+
+
+# ---------------------------------------------------------------------------
+# A Prop's panel: a model and its collision
+# ---------------------------------------------------------------------------
+
+def test_a_props_panel_has_no_representation_physics_or_interaction(panel):
+    prop = Prop(pos=[0, 0, 0])
+    show(panel, prop)
+    assert panel._widgets.get('prop_render_mode_combo') is None
+    assert 'Physics' not in tab_names(panel)
+    assert 'Animation' in tab_names(panel)
+    for key in ('prop_solid_cb', 'prop_mass_spin', 'prop_collision_shape_combo'):
+        assert panel._widgets.get(key) is None, key
+    assert not panel._widgets.get('prop_collectible_cb')
+
+
+def test_a_props_collision_is_off_aabb_or_mesh(panel):
+    prop = Prop(pos=[0, 0, 0])
+    show(panel, prop)
+    combo = panel._widgets['prop_collision_combo']
+    labels = [combo.itemText(i) for i in range(combo.count())]
+    assert labels == ['Off (no collision)', 'AABB', 'Mesh']
+    assert combo.currentText() == 'Mesh'                    # the default
+    for label, no_collision, shape in (('AABB', False, 'aabb'),
+                                       ('Off (no collision)', True, 'mesh'),
+                                       ('Mesh', False, 'mesh')):
+        combo.setCurrentText(label)
+        assert prop.properties['no_collision'] is no_collision, label
+        assert prop.properties['collision_shape'] == shape, label
+        assert type(prop) is Prop and prop.properties['physics_enabled'] is False
+
+
+def test_a_prop_physics_panel_keeps_its_physics_tab(panel):
+    body = PROP_Physics(pos=[0, 0, 0])
+    show(panel, body)
+    assert 'Physics' in tab_names(panel)
+    assert panel._widgets.get('prop_render_mode_combo') is not None
+    assert panel._widgets.get('prop_collision_combo') is None
 
 
 # ---------------------------------------------------------------------------
@@ -74,7 +129,7 @@ def test_the_default_model_is_not_applied_to_every_prop():
 # ---------------------------------------------------------------------------
 
 def test_choosing_model_gives_the_prop_the_default_mesh(panel):
-    prop = Prop(pos=[0, 0, 0])
+    prop = sprite()
     combo = representation_combo(panel, prop)
     assert combo.currentText() == 'Sprite'
 
@@ -86,9 +141,9 @@ def test_choosing_model_gives_the_prop_the_default_mesh(panel):
 
 
 def test_an_authored_model_is_never_replaced(panel):
-    prop = Prop(pos=[0, 0, 0],
-                properties={'model_path': 'assets/models/prop_book.obj',
-                            'render_mode': 'billboard'})
+    prop = PROP_Physics(pos=[0, 0, 0],
+                        properties={'model_path': 'assets/models/prop_book.obj',
+                                    'render_mode': 'billboard'})
     combo = representation_combo(panel, prop)
     combo.setCurrentText('Model')
 
@@ -97,7 +152,7 @@ def test_an_authored_model_is_never_replaced(panel):
 
 
 def test_switching_back_to_billboard_restores_the_default_sprite(panel):
-    prop = Prop(pos=[0, 0, 0])
+    prop = sprite()
     combo = representation_combo(panel, prop)
     combo.setCurrentText('Model')
     combo.setCurrentText('Sprite')
@@ -109,7 +164,7 @@ def test_switching_back_to_billboard_restores_the_default_sprite(panel):
 
 def test_the_presets_list_shows_the_default(panel):
     """The panel must not show another model while the Prop has the default."""
-    prop = Prop(pos=[0, 0, 0])
+    prop = sprite()
     combo = representation_combo(panel, prop)
     combo.setCurrentText('Model')
 
@@ -119,7 +174,7 @@ def test_the_presets_list_shows_the_default(panel):
 
 
 def _choose_preset(panel, prop, name):
-    representation_combo(panel, prop)
+    show(panel, prop)
     presets = panel._widgets['prop_model_preset_combo']
     presets.setCurrentText(name)
     presets.activated.emit(presets.currentIndex())
@@ -127,8 +182,11 @@ def _choose_preset(panel, prop, name):
 
 def test_choosing_the_ball_preset_applies_the_ball_settings(panel):
     prop = Prop.for_model(Prop.DEFAULT_MODEL_PATH, pos=[0, 0, 0])
+    assert type(prop) is Prop
     _choose_preset(panel, prop, 'Ball')
 
+    # The Ball rolls and is carried: the same object, now a PROP_Physics.
+    assert type(prop) is PROP_Physics
     p = prop.properties
     assert p['model_path'] == 'assets/models/ball.obj'
     assert p['rolls'] and p['physics_enabled'] and not p['no_collision']
@@ -140,21 +198,31 @@ def test_choosing_the_oak_barrel_takes_back_the_ball_settings(panel):
     _choose_preset(panel, prop, 'Oak Barrel')
 
     p = prop.properties
+    assert type(prop) is PROP_Physics                       # still simulated
     assert p['model_path'] == Prop.DEFAULT_MODEL_PATH
     assert not p['rolls'] and p['bounciness'] == 0.0
     assert p['scale'] == [1.0, 1.0, 1.0]
 
 
+def test_choosing_the_oak_barrel_on_a_prop_gives_it_only_the_look(panel):
+    prop = Prop(pos=[0, 0, 0], properties={'model_path': 'assets/models/prop_book.obj'})
+    _choose_preset(panel, prop, 'Oak Barrel')
+    assert type(prop) is Prop
+    assert prop.properties['model_path'] == Prop.DEFAULT_MODEL_PATH
+    assert not PHYSICS_ONLY_KEYS & set(prop.properties)
+
+
 def test_browsing_to_the_numbered_ball_applies_the_ball_settings_at_scale_2(
         panel, monkeypatch):
     prop = Prop.for_model(Prop.DEFAULT_MODEL_PATH, pos=[0, 0, 0])
-    representation_combo(panel, prop)
+    show(panel, prop)
     picked = os.path.join(ROOT, 'assets', 'models', 'ball_numbers.obj')
     monkeypatch.setattr('editor.property_editor.get_open_asset_file',
                         lambda *a, **k: (picked, ''))
     panel._widgets['prop_model_browse_button'].click()
 
     p = prop.properties
+    assert type(prop) is PROP_Physics
     assert p['model_path'] == 'assets/models/ball_numbers.obj'
     assert p['rolls'] and p['physics_enabled']
     assert p['scale'] == [2.0, 2.0, 2.0]
@@ -163,7 +231,7 @@ def test_browsing_to_the_numbered_ball_applies_the_ball_settings_at_scale_2(
 def test_browsing_to_another_model_changes_only_the_model(panel, monkeypatch):
     prop = Prop.for_model(Prop.DEFAULT_MODEL_PATH, pos=[0, 0, 0])
     before = dict(prop.properties)
-    representation_combo(panel, prop)
+    show(panel, prop)
     picked = os.path.join(ROOT, 'assets', 'models', 'prop_book.obj')
     monkeypatch.setattr('editor.property_editor.get_open_asset_file',
                         lambda *a, **k: (picked, ''))
@@ -216,10 +284,18 @@ def test_new_custom_models_use_mesh_collision_without_changing_old_maps():
     assert legacy.properties['collision_shape'] == 'aabb'
 
 
-def test_a_default_sprite_prop_has_no_collision():
-    prop = Prop(pos=[0, 0, 0])
+def test_a_default_sprite_has_no_collision():
+    prop = sprite()
     assert prop.properties['render_mode'] == 'billboard'
     assert _collision_brushes_for([prop]) == []
+
+
+def test_a_new_prop_collides_as_its_mesh():
+    brushes = _collision_brushes_for([Prop(pos=[0, 0, 0])])
+    assert len(brushes) == 1 and brushes[0]['_collision_mode'] == 'mesh'
+    off = Prop(pos=[0, 0, 0])
+    off.properties['no_collision'] = True
+    assert _collision_brushes_for([off]) == []
 
 
 def test_a_sprite_prop_that_still_has_a_mesh_path_has_no_collision():
@@ -290,7 +366,7 @@ def prop_form_rows(panel):
 
 
 def test_representation_is_the_first_row(panel):
-    prop = Prop(pos=[0, 0, 0])
+    prop = sprite()
     representation_combo(panel, prop)
 
     rows = prop_form_rows(panel)
@@ -301,7 +377,7 @@ def test_representation_is_the_first_row(panel):
 
 @pytest.mark.parametrize("label", TOGGLED_ROWS)
 def test_every_row_it_toggles_sits_below_it(panel, label):
-    prop = Prop(pos=[0, 0, 0])
+    prop = sprite()
     representation_combo(panel, prop)
 
     rows = prop_form_rows(panel)
@@ -337,61 +413,42 @@ def visible_rows_above_representation(panel):
     raise AssertionError("no form in the panel carries a Representation row")
 
 
-def test_solid_can_be_enabled_without_turning_on_physics(panel):
-    """Static scenery must not become a falling physics body when made solid."""
-    prop = Prop(pos=[0, 0, 0], properties={
-        'render_mode': 'model',
-        'model_path': Prop.DEFAULT_MODEL_PATH,
-        'physics_enabled': False,
-        'no_collision': True,
-    })
-    representation_combo(panel, prop)
-    physics_index = next(
-        index for index in range(panel.tab_widget.count())
-        if panel.tab_widget.tabText(index) == "Physics"
-    )
+def _physics_tab(panel, body):
+    show(panel, body)
+    physics_index = tab_names(panel).index("Physics")
     panel.tab_widget.setCurrentIndex(physics_index)
 
-    solid = panel._widgets['prop_solid_cb']
-    physics = panel._widgets['prop_physics_enabled_cb']
-    assert not solid.isChecked()
-    assert not physics.isChecked()
 
-    solid.setChecked(True)
-
-    assert prop.properties['no_collision'] is False
-    assert prop.properties['physics_enabled'] is False
-    assert not physics.isChecked()
+def test_the_physics_tab_has_no_physics_switch(panel):
+    """A PROP_Physics always has physics, and a Prop is placed as one: the
+    tab has no switch between them."""
+    _physics_tab(panel, PROP_Physics(pos=[0, 0, 0]))
+    assert panel._widgets.get('prop_physics_enabled_cb') is None
+    assert panel._widgets['prop_solid_cb'] is not None
 
 
-def test_enabling_topples_enables_physics_and_solid(panel):
-    """Toppling must still enable both of its required physics prerequisites."""
-    prop = Prop(pos=[0, 0, 0], properties={
+def test_enabling_topples_enables_solid(panel):
+    """Toppling still ticks its prerequisite, Solid."""
+    body = PROP_Physics(pos=[0, 0, 0], properties={
         'render_mode': 'model',
         'model_path': Prop.DEFAULT_MODEL_PATH,
-        'physics_enabled': False,
+        'physics_enabled': True,
         'no_collision': True,
         'topples': False,
     })
-    representation_combo(panel, prop)
-    physics_index = next(
-        index for index in range(panel.tab_widget.count())
-        if panel.tab_widget.tabText(index) == "Physics"
-    )
-    panel.tab_widget.setCurrentIndex(physics_index)
+    _physics_tab(panel, body)
 
     panel._widgets['prop_topples_cb'].setChecked(True)
 
-    assert prop.properties['topples'] is True
-    assert prop.properties['physics_enabled'] is True
-    assert prop.properties['no_collision'] is False
-    assert panel._widgets['prop_physics_enabled_cb'].isChecked()
+    assert body.properties['topples'] is True
+    assert body.properties['physics_enabled'] is True
+    assert body.properties['no_collision'] is False
     assert panel._widgets['prop_solid_cb'].isChecked()
 
 
 def test_the_control_does_not_move_when_it_is_used(panel):
     """The reported symptom: the combo jumped when you changed it."""
-    prop = Prop(pos=[0, 0, 0])
+    prop = sprite()
     combo = representation_combo(panel, prop)
     before = visible_rows_above_representation(panel)
 

@@ -31,7 +31,10 @@ TICK = 1.0 / 60.0
 
 
 def _barrel(name, x, z, **props):
-    settings = {"model_path": "Oak_Barrel.obj", "explosive": True,
+    # Collision Off, as a Prop's was by default before MiniWind's Props were
+    # solid models: a solid barrel stands in its own blast's line of sight,
+    # and a chain of them does not go off (as in Fio, with AABB or Mesh).
+    settings = {"model_path": "Oak_Barrel.obj", "explosive": True, "no_collision": True,
                 "explosive_health": 20, "explosion_damage": 40,
                 "explosion_radius": 200.0, "explosion_force": 400.0}
     settings.update(props)

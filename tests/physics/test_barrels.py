@@ -298,12 +298,15 @@ def test_the_oil_barrels_topple_by_default_and_a_ball_does_not():
     assert model_settings(DEFAULT_MODEL_PATH)['topples'] is True
     assert model_settings(BALL_MODEL_PATH)['topples'] is False
 
-    # A map saved before barrels could fall over says nothing: its barrels do.
-    assert Prop(properties={'model_path': DEFAULT_MODEL_PATH}).properties['topples'] is True
+    # A map saved before barrels could fall over says nothing: its barrels do
+    # (a PROP_Physics's; a Prop never moves, so has no say).
+    physics = {'physics_enabled': True}
+    assert Prop(properties={'model_path': DEFAULT_MODEL_PATH, **physics}).properties['topples'] is True
     assert Prop.for_model(BALL_MODEL_PATH).properties['topples'] is False
-    assert Prop(properties={'sprite_path': 'x.png'}).properties['topples'] is False
-    # And what a Prop says is what it does.
-    told = Prop(properties={'model_path': DEFAULT_MODEL_PATH, 'topples': False})
+    assert Prop(properties={'sprite_path': 'x.png', **physics}).properties['topples'] is False
+    assert 'topples' not in Prop(properties={'model_path': DEFAULT_MODEL_PATH}).properties
+    # And what a PROP_Physics says is what it does.
+    told = Prop(properties={'model_path': DEFAULT_MODEL_PATH, 'topples': False, **physics})
     assert told.properties['topples'] is False
 
 

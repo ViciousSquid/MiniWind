@@ -4970,10 +4970,13 @@ class View2D(QWidget):
         add_effect_action = menu.addAction("Effect")
         add_player_start_action = menu.addAction("PlayerStart")
         add_prop_action = menu.addAction("Prop")
+        add_prop_action.setToolTip(
+            "A model, solid or not (collision Off, AABB or Mesh). It never "
+            "moves, and is never carried or collected.")
         add_prop_physics_action = menu.addAction("PROP_Physics")
         add_prop_physics_action.setToolTip(
-            "A Prop the physics simulates: it falls, is pushed, stacks and "
-            "can be carried. A Prop is scenery and never moves.")
+            "Everything a Prop is not: simulated by physics (it falls, is "
+            "pushed and stacks), carried, collected, or drawn as a sprite.")
         add_monster_action = menu.addAction("Monster")
         add_speaker_action = menu.addAction("Speaker")
         add_logic_spawner_action = menu.addAction("Spawner")

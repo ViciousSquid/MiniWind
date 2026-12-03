@@ -273,20 +273,22 @@ def test_is_prop_is_the_one_type_contract():
     assert PropSession.is_prop(object()) is False
 
 
-def test_prop_has_a_default_billboard_and_2d_menu_entry():
+def test_prop_has_a_default_model_and_2d_menu_entry():
+    from engine.prop_entity import DEFAULT_MODEL_PATH
     prop = Prop()
-    assert prop.get_sprite_path() == 'assets/sprites/pickup.png'
+    assert prop.properties['render_mode'] == 'model'
+    assert prop.properties['model_path'] == DEFAULT_MODEL_PATH
     source = Path('editor/view_2d.py').read_text()
     assert 'add_prop_action = menu.addAction("Prop")' in source
     assert 'new_thing = Prop(pos=pos_3d)' in source
 
 
-def test_prop_exposes_mass_and_collision_shape_defaults():
+def test_prop_collides_as_its_mesh_by_default():
     prop = Prop()
-    assert prop.properties['mass'] == 1.0
-    assert prop.properties['no_collision'] is True
+    assert 'mass' not in prop.properties                    # a PROP_Physics's
+    assert prop.properties['no_collision'] is False
     assert prop.properties['physics_enabled'] is False
-    assert prop.properties['collision_shape'] == 'aabb'     # the default, and the cheap one
+    assert prop.properties['collision_shape'] == 'mesh'
 
 
 def test_aabb_collision_shape_skips_mesh_collision(real_logic):

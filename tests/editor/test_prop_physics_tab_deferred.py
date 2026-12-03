@@ -16,8 +16,9 @@ def _physics_index(tabs):
 
 
 def test_the_physics_tab_is_built_when_first_shown_from_live_values(main_window):
-    from editor.things import Prop
-    prop = Prop.for_model("assets/models/chair.obj", pos=[0, 0, 0])
+    # Only a PROP_Physics has a Physics tab (a Prop's collision is one row).
+    from engine.prop_entity import PROP_Physics
+    prop = PROP_Physics(pos=[0, 0, 0], properties={'model_path': "assets/models/chair.obj"})
     main_window.state.things.append(prop)
     main_window.set_selected_objects([prop])
     panel = main_window.property_editor

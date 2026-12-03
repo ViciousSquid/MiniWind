@@ -1,4 +1,7 @@
-"""Regression coverage for unified Prop collection."""
+"""Regression coverage for unified Prop collection.
+
+Only a PROP_Physics is collected (MiniWind: a Prop is a model, solid or not);
+a Prop record that asks to be is one."""
 
 import pytest
 
@@ -13,7 +16,10 @@ pytestmark = pytest.mark.qt
 
 
 def test_prop_collection_defaults_are_independent_of_carry():
-    prop = Prop()
+    # Collecting is a PROP_Physics's: a Prop (a model) has none of it.
+    from engine.prop_entity import PROP_Physics
+    assert "collect_enabled" not in Prop().properties
+    prop = PROP_Physics(properties={"carry_enabled": False})
     assert prop.properties["collect_enabled"] is False
     assert prop.properties["collect_type"] == "item"
     assert prop.properties["collect_item"] == "gun1"
@@ -28,7 +34,8 @@ def test_item_prop_serializes_explicit_collection_data():
     })
     data = prop.to_dict()
 
-    assert data["type"] == "prop"
+    # Collected, so a PROP_Physics (a Prop is only a model).
+    assert data["type"] == "prop_physics"
     assert data["properties"]["collect_type"] == "item"
     assert data["properties"]["collect_item"] == "custom1"
     assert "collect_weapon" not in data["properties"]

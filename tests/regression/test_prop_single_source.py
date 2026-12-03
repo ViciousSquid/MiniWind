@@ -34,9 +34,9 @@ def test_map_load_resolves_prop_before_anything_imports_it():
     out = _run(
         "from editor.things import Thing\n"
         "t = Thing.from_dict({'type': 'prop', 'pos': [0, 0, 0],"
-        " 'properties': {'type': 'prop', 'mass': 3.0}})\n"
+        " 'properties': {'type': 'prop', 'physics_enabled': True, 'mass': 3.0}})\n"
         "import engine.prop_entity as pe\n"
-        "print(type(t) is pe.Prop, t.properties['mass'], t.properties['friction'])"
+        "print(type(t) is pe.PROP_Physics, t.properties['mass'], t.properties['friction'])"
     )
     assert out == "True 3.0 0.55"
 
@@ -49,26 +49,23 @@ def test_headless_player_gets_the_same_contract_without_pyqt():
         "        if name.split('.')[0] in ('PyQt5', 'OpenGL'):\n"
         "            raise ModuleNotFoundError(name)\n"
         "sys.meta_path.insert(0, Block())\n"
-        "from engine.prop_entity import Prop, PROP_DEFAULTS, EDITOR_TIER\n"
+        "from engine.prop_entity import Prop, PROP_MODEL_DEFAULTS, EDITOR_TIER\n"
         "import plugins.entitybase as eb\n"
         "p = Prop(pos=[0, 0, 0])\n"
-        # render_mode is derived from the authored assets rather than taken
-        # literally from PROP_DEFAULTS, so it is checked separately below --
-        # the point of this test is that the headless tier derives it exactly
-        # as the editor tier does.
-        "fixed = {k: v for k, v in PROP_DEFAULTS.items() if k != 'render_mode'}\n"
-        "ok = all(p.properties[k] == v for k, v in fixed.items())\n"
+        "ok = all(p.properties[k] == v for k, v in PROP_MODEL_DEFAULTS.items())\n"
         "print(EDITOR_TIER, eb.Prop is Prop, issubclass(Prop, eb.Thing), ok,"
         " p.properties['render_mode'], 'PyQt5' in sys.modules)"
     )
-    assert out == "False True True True billboard False"
+    assert out == "False True True True model False"
 
 
 def test_the_implied_render_mode_is_the_same_on_both_tiers():
-    """A derived default is still part of the one shared contract."""
+    """A derived default is still part of the one shared contract: a sprite
+    (a PROP_Physics) and a model, alike on both tiers."""
     editor_tier = _run(
         "from engine.prop_entity import Prop\n"
-        "print(Prop(pos=[0, 0, 0]).properties['render_mode'],"
+        "print(Prop(pos=[0, 0, 0], properties={'carry_enabled': False,"
+        " 'sprite_path': 's.png'}).properties['render_mode'],"
         " Prop(pos=[0, 0, 0], properties={'model_path': 'm.obj'})"
         ".properties['render_mode'])"
     )
@@ -80,7 +77,8 @@ def test_the_implied_render_mode_is_the_same_on_both_tiers():
         "            raise ModuleNotFoundError(name)\n"
         "sys.meta_path.insert(0, Block())\n"
         "from engine.prop_entity import Prop\n"
-        "print(Prop(pos=[0, 0, 0]).properties['render_mode'],"
+        "print(Prop(pos=[0, 0, 0], properties={'carry_enabled': False,"
+        " 'sprite_path': 's.png'}).properties['render_mode'],"
         " Prop(pos=[0, 0, 0], properties={'model_path': 'm.obj'})"
         ".properties['render_mode'])"
     )

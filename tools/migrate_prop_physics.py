@@ -1,13 +1,15 @@
-"""Rewrite maps so every Prop with physics is saved as a PROP_Physics.
+"""Rewrite maps so every Prop that is more than a model is saved as a PROP_Physics.
 
     python tools/migrate_prop_physics.py [PATH ...] [--check]
 
-A Prop never has physics; PROP_Physics is the thing physics simulates
-(engine/prop_entity.py). A map saved before PROP_Physics existed holds its
-physics Props as ``prop`` records with ``physics_enabled`` on. This rewrites
-each such record as ``prop_physics`` -- the record's ``type`` and its
-properties' ``type`` -- and a LogicSpawner set to spawn a ``Prop`` with
-``physics_enabled`` in its ``spawn_properties`` to spawn a ``PROP_Physics``.
+A Prop is a model, solid or not; PROP_Physics is the thing physics simulates,
+and the only one carried, collected or drawn as a sprite
+(engine/prop_entity.py). A map saved before that holds such things as
+``prop`` records: with ``physics_enabled``, ``carry_enabled`` or
+``collect_enabled`` on, or a billboard (sprite) look. This rewrites each such
+record as ``prop_physics`` -- the record's ``type`` and its properties'
+``type`` -- and a LogicSpawner set to spawn a ``Prop`` with any of those in
+its ``spawn_properties`` to spawn a ``PROP_Physics``.
 Nothing else in the file changes: it is written back in the layout it was
 read in (compact, or indented), so the diff is the type tokens alone.
 
@@ -22,22 +24,37 @@ import sys
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), os.pardir))
 
-PROP_TYPES = ('prop', 'model')          # 'model': the pre-Prop record of one
+
+def needs_physics_prop(props):
+    """Whether Prop properties are something only a PROP_Physics can be
+    (engine.prop_entity.needs_physics_prop, which this matches): physics,
+    carried, collected, or a sprite rather than a model."""
+    if not isinstance(props, dict):
+        return False
+    if any(props.get(key) for key in ('physics_enabled', 'carry_enabled', 'collect_enabled')):
+        return True
+    mode = str(props.get('render_mode') or '').lower()
+    if mode:
+        return mode != 'model'
+    return bool(props.get('sprite_path')) and not props.get('model_path')
 
 
 def _needs_physics_type(record):
     if not isinstance(record, dict):
         return False
     props = record.get('properties')
-    if not isinstance(props, dict) or not props.get('physics_enabled'):
+    if not isinstance(props, dict):
         return False
     token = str(record.get('type') or props.get('type') or '').strip().lower()
-    return token in PROP_TYPES
+    if token == 'model':
+        # The pre-Prop Model record: a model, never carried (LEGACY_MODEL_DEFAULTS).
+        return bool(props.get('physics_enabled'))
+    return token == 'prop' and needs_physics_prop(props)
 
 
 def migrate_record(record):
-    """Make one thing record a PROP_Physics where it is a Prop with physics,
-    or a spawner of one. Returns whether it changed."""
+    """Make one thing record a PROP_Physics where it is a Prop that is more
+    than a model, or a spawner of one. Returns whether it changed."""
     if _needs_physics_type(record):
         record['type'] = 'prop_physics'
         record['properties']['type'] = 'prop_physics'
@@ -45,7 +62,7 @@ def migrate_record(record):
     props = record.get('properties') if isinstance(record, dict) else None
     if isinstance(props, dict) and str(props.get('spawn_type', '')).lower() == 'prop':
         extra = props.get('spawn_properties')
-        if isinstance(extra, dict) and extra.get('physics_enabled'):
+        if isinstance(extra, dict) and needs_physics_prop(extra):
             props['spawn_type'] = 'PROP_Physics'
             return True
     return False
@@ -130,7 +147,7 @@ def main(argv=None):
     if args.check and total:
         return 1
     if not total:
-        print("Every map already saves its physics Props as PROP_Physics.")
+        print("Every map already saves as PROP_Physics what is more than a model.")
     return 0
 
 

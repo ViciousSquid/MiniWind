@@ -3432,7 +3432,7 @@ class MiniwindSession(SettlementLaw):
         itself, which the editor keeps after play, is never changed."""
         self._remove_prison_signs()
         try:
-            from editor.things import Prop
+            from engine.prop_entity import PROP_Physics
             from .entities import marker_sprite
         except Exception:
             return
@@ -3440,13 +3440,17 @@ class MiniwindSession(SettlementLaw):
         if things is None:
             return
         for marker in self._markers_of_kind("prison"):
-            sign = Prop(pos=[float(marker.pos[0]), float(marker.pos[1]) + PRISON_SIGN_RISE,
-                             float(marker.pos[2])],
-                        properties={"name": f"{marker.properties.get('name', 'prison')}_sign",
-                                    "render_mode": "billboard",
-                                    "sprite_path": marker_sprite("prison"),
-                                    "sprite_size": list(PRISON_SIGN_SIZE),
-                                    "_prison_sign": True})
+            # A sprite is a PROP_Physics (a Prop is only a model); a sprite
+            # has no body, so it stays where it is put.
+            sign = PROP_Physics(
+                pos=[float(marker.pos[0]), float(marker.pos[1]) + PRISON_SIGN_RISE,
+                     float(marker.pos[2])],
+                properties={"name": f"{marker.properties.get('name', 'prison')}_sign",
+                            "carry_enabled": False,
+                            "render_mode": "billboard",
+                            "sprite_path": marker_sprite("prison"),
+                            "sprite_size": list(PRISON_SIGN_SIZE),
+                            "_prison_sign": True})
             things.append(sign)
         self._rebuild_entity_caches()
 

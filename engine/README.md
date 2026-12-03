@@ -52,7 +52,7 @@
 | `player_starts.py` | Picks the PlayerStart the player spawns at. |
 | `portal_transform.py` | Portal point/direction transforms. |
 | `projectile_table.py` | Dense storage for live monster projectiles. |
-| `prop_entity.py` | The Prop entity (model or billboard; carryable, collectable). |
+| `prop_entity.py` | Prop (a model, collision Off, AABB or Mesh) and PROP_Physics (simulated, carried, collected or a sprite). |
 | `prop_runtime.py` | Prop carrying, collecting, dropping and respawning. |
 | `qt_game_view.py` | The 3D view widget: drawing, input, Play mode, HUD, pause menu, audio. |
 | `render_cull.py` | Distance culling over dense positions. |

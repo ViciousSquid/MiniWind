@@ -32,7 +32,7 @@ except ImportError:
     # debug_log("Warning", "I/O system not fully loaded in console")
 
 # For spawn command
-from editor.things import Prop, Light, LevelChanger, Portal, PlayerStart
+from editor.things import Light, LevelChanger, Portal, PlayerStart
 
 
 
@@ -2357,9 +2357,10 @@ class ConsoleCommandHandler:
             value = parts[2] if len(parts) > 2 else "25"
             collect_type = "item" if item in ITEM_IDS else item
 
-            new_prop = Prop(pos=[0, 0, 0])
-            new_prop.properties['carry_enabled'] = False
-            new_prop.properties['collect_enabled'] = True
+            # A pickup is a PROP_Physics: a Prop is only a model.
+            from engine.prop_entity import PROP_Physics
+            new_prop = PROP_Physics(pos=[0, 0, 0], properties={
+                'carry_enabled': False, 'collect_enabled': True})
             new_prop.properties['collect_type'] = collect_type
             new_prop.properties['collect_value'] = value
             new_prop.properties['name'] = f"Prop_{item}_{self._spawn_counter}"

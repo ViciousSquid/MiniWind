@@ -76,7 +76,10 @@ def test_switching_collection_type_to_key_enables_the_colour_selector(panel):
 
 
 def test_enabling_collectible_defaults_to_the_pistol_item(panel):
-    prop = Prop(pos=[0, 0, 0])
+    # Only a PROP_Physics is collected: one that is not, yet.
+    from engine.prop_entity import PROP_Physics
+    prop = PROP_Physics(pos=[0, 0, 0], properties={
+        'carry_enabled': False, 'render_mode': 'billboard'})
     panel.current_object = prop
     panel.populate_for_thing(prop)
 

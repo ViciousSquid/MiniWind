@@ -518,8 +518,10 @@ def test_model_prop_enters_the_dense_model_pass_with_its_recipe():
 
 
 def test_prop_switching_model_to_billboard_refreshes_dense_sprite_columns():
+    # Only a PROP_Physics may be a sprite (a Prop is a model).
+    from engine.prop_entity import PROP_Physics
     prop = make_thing(
-        Prop, 'oil-drum',
+        PROP_Physics, 'oil-drum',
         model_path='assets/models/Oak_Barrel.obj',
         render_mode='model',
         sprite_path='assets/sprites/pickup.png',

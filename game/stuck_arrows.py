@@ -71,10 +71,11 @@ _BARREL_FILE = None
 
 
 def is_barrel(thing) -> bool:
-    """Whether *thing* is a barrel: a Prop showing the barrel model."""
+    """Whether *thing* is a barrel: a Prop or a PROP_Physics (one that is
+    carried, or simulated) showing the barrel model."""
     global _BARREL_FILE
     props = getattr(thing, "properties", None)
-    if not isinstance(props, dict) or props.get("type") != "prop":
+    if not isinstance(props, dict) or props.get("type") not in ("prop", "prop_physics"):
         return False
     if props.get("render_mode", "model") != "model":
         return False
